@@ -53,6 +53,10 @@ import { Tabs } from '@astrojs/starlight/components';
 Run the installer.
 </Tabs>
 
+Send \`Bearer <YOUR_TOKEN>\` or \`\`a \`b\` <Tag> c\`\`.
+
+<Badge text="new" /> Returns \`Promise<User>\`.
+
 \`\`\`tsx
 import React from 'react';
 <Widget />
@@ -63,8 +67,20 @@ import React from 'react';
     expect(doc.markdown).not.toContain('@astrojs/starlight');
     expect(doc.markdown).not.toContain('<Tabs>');
     expect(doc.markdown).toContain('Run the installer.');
+    expect(doc.markdown).toContain('Send `Bearer <YOUR_TOKEN>` or ``a `b` <Tag> c``.');
+    expect(doc.markdown).not.toContain('<Badge');
+    expect(doc.markdown).toContain('Returns `Promise<User>`.');
     expect(doc.markdown).toContain("import React from 'react';");
     expect(doc.markdown).toContain('<Widget />');
+  });
+
+  it('still removes component tags on a line with an unclosed backtick', () => {
+    expect(extractMarkdown('<Note>a ` b</Note>', 'https://acme.test/x').markdown).toBe('a ` b');
+  });
+
+  it('pairs only backtick runs of the same length', () => {
+    expect(extractMarkdown('x `a``b <Tag>` <Foo/> y', 'https://acme.test/x').markdown).toBe('x `a``b <Tag>`  y');
+    expect(extractMarkdown('` a <Foo/> `` b', 'https://acme.test/x').markdown).toBe('` a  `` b');
   });
 
   it('takes the title from the first heading without front matter', () => {
