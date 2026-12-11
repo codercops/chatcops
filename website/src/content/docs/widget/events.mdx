@@ -58,31 +58,55 @@ ChatCops.on('close', () => {
 
 ### `message`
 
-Fired when a message is sent or received.
+Fired twice in a conversation:
+
+- Once when a visitor's message is sent.
+- Once when a reply finishes.
+
+It never fires while a reply is streaming, and it never fires for a failed reply: a failed reply emits `error` instead.
 
 Payload: `{ id, role, content, status?, errorType? }`
 
 - `id`: `string` - Unique identifier for the message.
 - `role`: `'user' | 'assistant'` - The sender role.
 - `content`: `string` - The message text content.
-- `status`: `'streaming' | 'complete' | 'error'` (optional) - Delivery status of the message.
-- `errorType`: `'rate_limit' | 'network' | 'provider_error' | 'timeout'` (optional) - Error category when status is `'error'`.
+- `status`: `'complete'` (optional) - `undefined` on the visitor's message and `'complete'` on the reply.
+- `errorType`: Never set. A failed reply emits `error` rather than a `message`.
+- `sources`: `Array<{ url: string; title?: string }>` (optional) - On a reply, the pages the answer came from.
 
 ```typescript
 ChatCops.on('message', (message) => {
   console.log(`${message.role}: ${message.content}`);
+  if (message.sources) {
+    console.log('Sources:', message.sources.map((source) => source.url));
+  }
 });
 ```
 
 ### `error`
 
-Fired when an error occurs. Emits a plain JavaScript `Error` instance.
+Fired when a reply fails. Emits a plain JavaScript `Error` instance.
 
 Payload: `Error`
 
+`error.message` is the failure kind. The widget sets it to one of:
+
+- `rate_limit` - The server is rate limiting requests.
+- `timeout` - The request or stream timed out.
+- `budget` - The visitor's token budget is used up.
+- `budget_daily` - The daily token budget is used up.
+- `unavailable` - The model provider is temporarily unavailable.
+- `provider_error` - The server reported any other error code.
+- `cut_off` - The stream ended before the reply finished.
+- `network` - The connection failed.
+- `HTTP <status>` - The server returned an error without a code, such as `HTTP 500`.
+
+Pressing Stop does not fire `error`.
+
 ```typescript
+const analytics = { track: (_event: string) => {} };
 ChatCops.on('error', (error) => {
-  console.error('Chat error:', error.message);
+  analytics.track(error.message);
 });
 ```
 
