@@ -58,26 +58,25 @@ ChatCops.on('close', () => {
 
 ### `message`
 
-Fired twice in a conversation:
+Fired for each message a visitor sends and for each reply once it finishes:
 
 - Once when a visitor's message is sent.
 - Once when a reply finishes.
 
-It never fires while a reply is streaming, and it never fires for a failed reply: a failed reply emits `error` instead.
+Regenerate and Retry fire it again for the new reply, without another visitor message. If a visitor presses Stop after text has streamed, that partial reply still fires `message` with `status: 'complete'`. It never fires while a reply is streaming, and it never fires for a failed reply: a failed reply emits `error` instead.
 
-Payload: `{ id, role, content, status?, errorType? }`
+Payload: `{ id, role, content, status?, sources? }`
 
 - `id`: `string` - Unique identifier for the message.
 - `role`: `'user' | 'assistant'` - The sender role.
 - `content`: `string` - The message text content.
 - `status`: `'complete'` (optional) - `undefined` on the visitor's message and `'complete'` on the reply.
-- `errorType`: Never set. A failed reply emits `error` rather than a `message`.
 - `sources`: `Array<{ url: string; title?: string }>` (optional) - On a reply, the pages the answer came from.
 
 ```typescript
 ChatCops.on('message', (message) => {
   console.log(`${message.role}: ${message.content}`);
-  if (message.sources) {
+  if (message.sources?.length) {
     console.log('Sources:', message.sources.map((source) => source.url));
   }
 });
