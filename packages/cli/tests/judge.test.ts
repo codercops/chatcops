@@ -147,7 +147,7 @@ describe('judge choice', () => {
   it('defaults to another provider than the bot', async () => {
     expect((await resolveJudge({ ...base, botProvider: 'claude' })).id).toBe('gemini:gemini-3.5-flash-lite');
     expect((await resolveJudge({ ...base, botProvider: 'fake' })).id).toBe('gemini:gemini-3.5-flash-lite');
-    expect((await resolveJudge({ ...base, botProvider: 'gemini' })).id).toBe('openai:gpt-5-mini');
+    expect((await resolveJudge({ ...base, botProvider: 'gemini' })).id).toBe('openai:gpt-5.6-luna');
   });
 
   it('takes --judge-model over the config, and a configured provider with its own key', async () => {
@@ -155,7 +155,7 @@ describe('judge choice', () => {
     expect((await resolveJudge({ ...base, botProvider: 'claude', configured })).id).toBe('openai:gpt-5-nano');
     expect((await resolveJudge({ ...base, botProvider: 'claude', configured, flag: 'claude:claude-opus-5-5' })).id).toBe('claude:claude-opus-5-5');
     expect((await resolveJudge({ ...base, botProvider: 'claude', flag: 'claude' })).id).toBe('claude:claude-haiku-5-5');
-    expect((await resolveJudge({ ...base, mode: 'live', env: { OPENAI_API_KEY: 'sk-test' }, botProvider: 'gemini' })).id).toBe('openai:gpt-5-mini');
+    expect((await resolveJudge({ ...base, mode: 'live', env: { OPENAI_API_KEY: 'sk-test' }, botProvider: 'gemini' })).id).toBe('openai:gpt-5.6-luna');
     await expect(resolveJudge({ ...base, mode: 'live', botProvider: 'gemini', configured: { type: 'openai' } })).rejects.toThrow('set OPENAI_API_KEY');
   });
 

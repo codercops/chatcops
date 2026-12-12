@@ -9,7 +9,8 @@ import {
 import { OpenAIProvider, isOpenAIReasoningModel } from '../../src/providers/openai.js';
 import { GeminiProvider } from '../../src/providers/gemini.js';
 import { ConversationManager } from '../../src/conversation/manager.js';
-import type { ChatMessage, ProviderChatParams } from '../../src/types.js';
+import { silentLogger } from '../../src/logger.js';
+import type { ChatMessage, ProviderChatParams, ProviderConfig } from '../../src/types.js';
 import { chatViaTurn } from '../helpers/chat-via-turn.js';
 
 function msg(id: string, role: ChatMessage['role'], content: string): ChatMessage {
@@ -90,7 +91,7 @@ describe('provider setup validation', () => {
   it.each(['claude', 'openai', 'gemini'] as const)('keeps hosted defaults for %s', async (type) => {
     const provider = await createProvider({ type, apiKey: 'test-key' });
     expect(provider.name).toBe(type);
-    expect(provider.model).toBe(type === 'claude' ? 'claude-haiku-5-5' : type === 'openai' ? 'gpt-5-mini' : 'gemini-3.5-flash-lite');
+    expect(provider.model).toBe(type === 'claude' ? 'claude-haiku-5-5' : type === 'openai' ? 'gpt-5.6-luna' : 'gemini-3.5-flash-lite');
   });
 });
 
@@ -268,7 +269,7 @@ describe('OpenAI model capabilities', () => {
 });
 
 describe('OpenAIProvider', () => {
-  it('defaults to gpt-5-mini with max_completion_tokens and low reasoning effort', async () => {
+  it('defaults to gpt-5.6-luna with max_completion_tokens and low reasoning effort', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const provider = new OpenAIProvider({ type: 'openai', apiKey: 'k' });
     const create = vi.fn().mockResolvedValue(openAIStream({ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }));
@@ -277,12 +278,63 @@ describe('OpenAIProvider', () => {
     await collect(chatViaTurn(provider, params({ temperature: 0.3 })));
 
     const request = create.mock.calls[0][0];
-    expect(request.model).toBe('gpt-5-mini');
+    expect(request.model).toBe('gpt-5.6-luna');
     expect(request.max_completion_tokens).toBe(4096);
     expect(request).not.toHaveProperty('max_tokens');
     expect(request.reasoning_effort).toBe('low');
     expect(request).not.toHaveProperty('temperature');
     expect(request.stream).toBe(true);
+  });
+
+  /** The request body for one step, with or without a tool. */
+  async function openAIRequest(config: Partial<ProviderConfig>, withTool: boolean) {
+    const provider = new OpenAIProvider({ type: 'openai', apiKey: 'k', ...config });
+    const create = vi.fn().mockResolvedValue(openAIStream({ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }));
+    mockOpenAI(provider, create);
+    await collect(chatViaTurn(provider, params(withTool ? { tools: [lookupTool], toolExecutor: async () => ({ success: true }) } : {})));
+    return create.mock.calls[0][0];
+  }
+
+  it.each(['gpt-5.6-luna', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.10', 'gpt-6-luna', 'gpt-6.1-terra', 'gpt-7'])(
+    'turns reasoning off for %s when the request has tools',
+    async (model) => {
+      const request = await openAIRequest({ model }, true);
+      expect(request.tools).toHaveLength(1);
+      expect(request.reasoning_effort).toBe('none');
+    }
+  );
+
+  it.each(['gpt-5', 'gpt-5-nano', 'gpt-5.1', 'gpt-5.2', 'o4-mini'])('keeps reasoning on for %s with tools', async (model) => {
+    expect((await openAIRequest({ model }, true)).reasoning_effort).toBe('low');
+  });
+
+  it('keeps the effort on requests without tools', async () => {
+    expect((await openAIRequest({ effort: 'high' }, false)).reasoning_effort).toBe('high');
+    expect((await openAIRequest({ supportsTools: false, logger: silentLogger() }, true)).reasoning_effort).toBe('low');
+  });
+
+  it('turns reasoning off behind a gateway baseURL, where no effort is sent otherwise', async () => {
+    const baseURL = 'https://gateway.example.com/openai';
+    expect((await openAIRequest({ baseURL }, true)).reasoning_effort).toBe('none');
+    expect(await openAIRequest({ baseURL }, false)).not.toHaveProperty('reasoning_effort');
+    expect(await openAIRequest({ baseURL, model: 'llama3.3' }, true)).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('warns once when a configured effort is off because of tools, and not for the default', async () => {
+    const warn = vi.fn();
+    const logger = { ...silentLogger(), warn };
+    await openAIRequest({ logger }, true);
+    expect(warn).not.toHaveBeenCalled();
+
+    const provider = new OpenAIProvider({ type: 'openai', apiKey: 'k', effort: 'high', logger });
+    const create = vi.fn().mockImplementation(async () => openAIStream({ choices: [{ delta: { content: 'Hi' }, finish_reason: 'stop' }] }));
+    mockOpenAI(provider, create);
+    const withTool = () => params({ tools: [lookupTool], toolExecutor: async () => ({ success: true }) });
+    await collect(chatViaTurn(provider, withTool()));
+    await collect(chatViaTurn(provider, withTool()));
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][2]).toMatchObject({ key: 'openai-effort-tools-gpt-5.6-luna' });
   });
 
   it('supports OpenAI-compatible servers: baseURL, max_tokens and temperature', async () => {

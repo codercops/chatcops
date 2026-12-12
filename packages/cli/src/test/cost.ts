@@ -1,4 +1,4 @@
-/** US dollars per million tokens, by model id: `{ 'gpt-5-mini': { input: 0.25, output: 2 } }`. */
+/** US dollars per million tokens, by model id: `{ 'gpt-5.6-luna': { input: 0.2, output: 1.2 } }`. */
 export type Prices = Record<string, { input: number; output: number }>;
 
 /** What `usage` cost on `model`, or undefined when there's no price for it. */

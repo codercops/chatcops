@@ -153,7 +153,7 @@ describe('openai-compatible', () => {
     });
     await chatSyncViaTurn(provider, params);
     expect(provider.name).toBe('openai');
-    expect(requests[0].body).toMatchObject({ model: 'gpt-5-mini', max_completion_tokens: 4096, reasoning_effort: 'low' });
+    expect(requests[0].body).toMatchObject({ model: 'gpt-5.6-luna', max_completion_tokens: 4096, reasoning_effort: 'low' });
     expect(requests[0].body).not.toHaveProperty('max_tokens');
     expect(requests[0].body).not.toHaveProperty('tools');
     expect(requests[0].headers.get('X-Route')).toBe('hosted');

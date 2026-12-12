@@ -1,5 +1,5 @@
 {
-  "model": "gpt-5-mini",
+  "model": "gpt-5.6-luna",
   "messages": [
     {
       "role": "system",
@@ -14,18 +14,18 @@
       "content": null,
       "tool_calls": [
         {
-          "id": "call_WouEB7kuqbSioBi8FVNBdM7r",
+          "id": "call_hWMhvHutHlsaJfgbmTEUhf9T",
           "type": "function",
           "function": {
             "name": "lookup_orders",
-            "arguments": "{\"orders\":[{\"id\":\"A-1001\",\"include\":[\"items\",\"tracking\"]}]}"
+            "arguments": "{\"orders\":[{\"id\":\"A-1001\",\"include\":[\"tracking\"]}]}"
           }
         }
       ]
     },
     {
       "role": "tool",
-      "tool_call_id": "call_WouEB7kuqbSioBi8FVNBdM7r",
+      "tool_call_id": "call_hWMhvHutHlsaJfgbmTEUhf9T",
       "content": "{\"success\":true,\"data\":{\"id\":\"A-1001\",\"status\":\"shipped\",\"tracking\":\"ZX123\"}}"
     }
   ],
@@ -71,7 +71,7 @@
       }
     }
   ],
-  "reasoning_effort": "low",
+  "reasoning_effort": "none",
   "stream": true,
   "stream_options": {
     "include_usage": true
