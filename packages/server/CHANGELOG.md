@@ -1,5 +1,13 @@
 # @chatcops/server
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies [47dcc82]
+- Updated dependencies [cd178c3]
+  - @chatcops/core@1.2.1
+
 ## 1.2.0
 
 ### Minor Changes

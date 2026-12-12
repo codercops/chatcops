@@ -1,5 +1,17 @@
 # @chatcops/cli
 
+## 0.4.1
+
+### Patch Changes
+
+- cd178c3: OpenAI bots work again: the default model is now `gpt-5.6-luna`, since OpenAI shut down `gpt-5-mini` on December 11, 2026. Bots with tools also work on GPT-5.4 and later. OpenAI's chat completions API refuses tools while those models reason, so requests with tools turn reasoning off. The default OpenAI judge in `chatcops test` is now `gpt-5.6-luna` too.
+- Updated dependencies [47dcc82]
+- Updated dependencies [3298086]
+- Updated dependencies [cd178c3]
+  - @chatcops/core@1.2.1
+  - @chatcops/ingest@0.3.1
+  - @chatcops/server@1.2.1
+
 ## 0.4.0
 
 ### Minor Changes
