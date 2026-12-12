@@ -14,7 +14,7 @@ import { normalizeTurns } from './history.js';
 import type { FinishReason, ProviderEvent, ProviderStepParams } from './types.js';
 import { parseToolInput } from './tool-execution.js';
 
-const DEFAULT_MODEL = 'gpt-5-mini';
+const DEFAULT_MODEL = 'gpt-5.6-luna';
 const DEFAULT_EFFORT: ProviderEffort = 'low';
 
 function createToolCallId() {
@@ -29,6 +29,16 @@ function createToolCallId() {
 export function isOpenAIReasoningModel(model: string, baseURL?: string): boolean {
   if (baseURL) return false;
   return /^(o\d|gpt-5|gpt-6)/.test(model) && !model.includes('chat-latest');
+}
+
+/**
+ * From GPT-5.4 on, OpenAI's chat completions API refuses function tools while
+ * the model reasons, and from GPT-5.6 on the model reasons even when no effort
+ * is sent. So a request with tools turns reasoning off for these. This goes by
+ * the model name alone, so it holds behind a gateway's `baseURL` too.
+ */
+function refusesToolsWhileReasoning(model: string): boolean {
+  return /^gpt-(5\.([4-9]|\d{2})|[6-9])/.test(model) && !model.includes('chat-latest');
 }
 
 type MessageParam = OpenAI.Chat.ChatCompletionMessageParam;
@@ -129,6 +139,8 @@ export class OpenAIProvider implements AIProvider {
   readonly model: string;
   private reasoning: boolean;
   private effort: ProviderEffort;
+  /** True when the config sets `effort`, so leaving it out of a request is worth a warning. */
+  private effortConfigured: boolean;
   private maxTokensParam: 'max_completion_tokens' | 'max_tokens';
   private supportsTools: boolean;
   /** Set once a server rejects `stream_options`; usage isn't asked for after that. */
@@ -153,6 +165,7 @@ export class OpenAIProvider implements AIProvider {
     this.model = config.model ?? DEFAULT_MODEL;
     this.reasoning = isOpenAIReasoningModel(this.model, config.baseURL);
     this.effort = config.effort ?? DEFAULT_EFFORT;
+    this.effortConfigured = config.effort !== undefined;
     this.maxTokensParam = config.maxTokensParam ?? (options.compatible ? 'max_tokens' : 'max_completion_tokens');
     this.supportsTools = config.supportsTools ?? true;
   }
@@ -177,14 +190,23 @@ export class OpenAIProvider implements AIProvider {
       );
       temperature = undefined;
     }
+    const tools = this.supportsTools && params.tools?.length ? params.tools : undefined;
+    const reasoningOff = tools !== undefined && refusesToolsWhileReasoning(this.model);
+    if (reasoningOff && this.effortConfigured) {
+      warnOnce(
+        this.logger,
+        `openai-effort-tools-${this.model}`,
+        `${this.model} can't reason and use tools in the same request on OpenAI's chat completions API, so \`effort\` is off when the bot has tools.`
+      );
+    }
 
     return {
       model: this.model,
       messages,
       [this.maxTokensParam]: params.maxTokens ?? DEFAULT_MAX_TOKENS,
-      ...(this.supportsTools && params.tools?.length ? { tools: toOpenAITools(params.tools) } : {}),
+      ...(tools ? { tools: toOpenAITools(tools) } : {}),
       ...(temperature != null ? { temperature } : {}),
-      ...(this.reasoning ? { reasoning_effort: this.effort } : {}),
+      ...(reasoningOff ? { reasoning_effort: 'none' as const } : this.reasoning ? { reasoning_effort: this.effort } : {}),
     };
   }
 

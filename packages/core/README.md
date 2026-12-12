@@ -41,7 +41,7 @@ console.log(status, message.content.length);
 
 Most sites don't call this directly: `@chatcops/server` runs the turns for the widget.
 
-Default models: `claude-haiku-5-5` (Claude), `gpt-5-mini` (OpenAI), `gemini-3.5-flash-lite` (Gemini).
+Default models: `claude-haiku-5-5` (Claude), `gpt-5.6-luna` (OpenAI), `gemini-3.5-flash-lite` (Gemini).
 
 ## Tools
 
