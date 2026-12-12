@@ -92,8 +92,8 @@ Payload: `Error`
 
 - `rate_limit` - The server is rate limiting requests.
 - `timeout` - The request or stream timed out.
-- `budget` - The visitor's token budget is used up.
-- `budget_daily` - The daily token budget is used up.
+- `budget` - This conversation reached its limit (200 replies by default).
+- `budget_daily` - The daily limit is used up, for the visitor's IP or the whole site.
 - `unavailable` - The model provider is temporarily unavailable.
 - `provider_error` - The server reported any other error code.
 - `cut_off` - The stream ended before the reply finished.
