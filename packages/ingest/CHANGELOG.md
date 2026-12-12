@@ -1,5 +1,14 @@
 # @chatcops/ingest
 
+## 0.3.1
+
+### Patch Changes
+
+- 3298086: Keep angle brackets inside inline code spans when ingesting markdown, so text like `Bearer <YOUR_TOKEN>` and `Promise<User>` is no longer stripped.
+- Updated dependencies [47dcc82]
+- Updated dependencies [cd178c3]
+  - @chatcops/core@1.2.1
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @chatcops/widget
 
+## 1.3.0
+
+### Minor Changes
+
+- 1137023: Add `transcriptVisitor` and `transcriptAssistant` locale strings for customizable transcript labels.
+- 660bcee: Make welcomeBubble text optional, defaulting to the welcomeBubbleDefault locale string. An empty data-welcome-bubble attribute now enables the welcome bubble with the default text.
+
 ## 1.2.0
 
 ### Minor Changes
