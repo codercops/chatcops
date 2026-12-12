@@ -143,14 +143,14 @@ expect:
 
 The judge sees the rubric and the conversation so far, scores the last reply from 0 to 1, and gives a reason. The assertion passes at `threshold` or above (0.7 when you don't set one), and a failure prints the score and the reason.
 
-By default the judge is the cheap model of a different provider than your bot's: Gemini's default model, or OpenAI's when the bot runs on Gemini. A model grading its own answers tends to score them too kindly. Its key comes from `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, and without one the run stops before it starts instead of skipping the judged tests. Every run prints which judge it used. To choose it yourself, pass `--judge-model openai:gpt-5-mini`, or set `judge` in the config:
+By default the judge is the cheap model of a different provider than your bot's: Gemini's default model, or OpenAI's when the bot runs on Gemini. A model grading its own answers tends to score them too kindly. Its key comes from `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, and without one the run stops before it starts instead of skipping the judged tests. Every run prints which judge it used. To choose it yourself, pass `--judge-model openai:gpt-5.6-luna`, or set `judge` in the config:
 
 ```ts
 import { defineConfig } from '@chatcops/cli';
 
 export default defineConfig({
   server: { provider: { type: 'claude', apiKey: process.env.ANTHROPIC_API_KEY! }, systemPrompt: 'You answer questions about Acme.' },
-  judge: { type: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-5-mini' },
+  judge: { type: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-5.6-luna' },
 });
 ```
 
@@ -222,10 +222,10 @@ With `prices` in the config, every turn, judge call and simulated visitor messag
 import { defineConfig } from '@chatcops/cli';
 
 export default defineConfig({
-  server: { provider: { type: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-5-mini' }, systemPrompt: 'You answer questions about Acme.' },
+  server: { provider: { type: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-5.6-luna' }, systemPrompt: 'You answer questions about Acme.' },
   prices: {
     // Example numbers only: use your provider's current prices.
-    'gpt-5-mini': { input: 0.25, output: 2 },
+    'gpt-5.6-luna': { input: 0.2, output: 1.2 },
     'gemini-3.5-flash-lite': { input: 0.1, output: 0.4 },
   },
 });

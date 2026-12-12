@@ -21,7 +21,7 @@ const providers = {
   openai: {
     type: 'openai',
     apiKey: process.env.OPENAI_API_KEY!,
-    model: 'gpt-5-mini', // Default
+    model: 'gpt-5.6-luna', // Default
   },
   // Google Gemini
   gemini: {
@@ -45,7 +45,7 @@ const providers = {
 | Provider | Default model | SDK | Streaming |
 |----------|---------------|-----|-----------|
 | Claude | `claude-haiku-5-5` | `@anthropic-ai/sdk` | `messages.stream()` |
-| OpenAI | `gpt-5-mini` | `openai` | `chat.completions.create({ stream: true })` |
+| OpenAI | `gpt-5.6-luna` | `openai` | `chat.completions.create({ stream: true })` |
 | Gemini | `gemini-3.5-flash-lite` | `@google/genai` | `models.generateContentStream()` |
 
 Set `model` to use any other model the provider offers.
@@ -71,6 +71,14 @@ The server config's `maxTokens` (default 4096) and `temperature` are passed to t
 ### Temperature on newer models
 
 Claude's API no longer takes `temperature` on any model (API version 2026-10-21), and OpenAI reasoning models (GPT-5 and later, o-series) don't accept a custom one either. ChatCops leaves it out for those and logs a one-time warning. Use `effort` instead. Gemini and other OpenAI models still use it.
+
+### Tools on newer OpenAI models
+
+From GPT-5.4 on, OpenAI's chat completions API doesn't let a model reason and use tools in the same request. When your bot has tools (lead capture is one), ChatCops turns reasoning off for those requests, and logs a one-time warning if you set `effort`. Requests without tools still use it.
+
+`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` and `gpt-6.3-astra` can't turn reasoning off, so they only work for bots without tools.
+
+ChatCops 1.2.0 and earlier default to `gpt-5-mini`, which OpenAI shut down on December 11, 2026. Update `@chatcops/core` to get the new default. If you can't update yet and your bot has no tools, set `model: 'gpt-5.6-luna'`. With tools, use `model: 'gpt-5.2'`.
 
 ## OpenAI-compatible servers
 

@@ -307,7 +307,7 @@ interface WidgetConfig {
   };
   suggestions?: string[];     // Suggested question buttons shown in a new conversation
   welcomeBubble?: {           // Popup mode only
-    text: string;             // Text shown on hover bubble
+    text?: string;            // Text shown on bubble, default: welcomeBubbleDefault
     delay?: number;           // ms before bubble appears, 0 to 2147483647 (about 24.8 days), default: 3000. A larger number waits that long; NaN, a negative or a non-number uses the default
     showOnce?: boolean;       // Show only once (default: true): per browser with 'local' persistence, per tab with 'session', every page load with 'none'
   };
@@ -372,7 +372,7 @@ See the [pre-chat form guide](/widget/pre-chat-form) for field behavior, validat
 | `data-disclosure` | `disclosure` | `"false"` turns the AI disclosure off |
 | `data-disclosure-text` | `disclosure.text` | Wording of the AI disclosure |
 | `data-disclosure-url` | `disclosure.learnMoreUrl` | "Learn more" link in the AI disclosure |
-| `data-welcome-bubble` | `welcomeBubble.text` | Welcome bubble text |
+| `data-welcome-bubble` | `welcomeBubble.text` | Welcome bubble text; an empty value enables the bubble with default text |
 | `data-welcome-bubble-delay` | `welcomeBubble.delay` | Bubble delay in ms (0–2147483647) |
 | `data-placeholder` | `placeholder` | Input placeholder |
 | `data-auto-open` | `autoOpen` | Auto-open delay in ms (0–2147483647) or `true`; invalid values are ignored |
@@ -387,25 +387,7 @@ See the [pre-chat form guide](/widget/pre-chat-form) for field behavior, validat
 
 ## CSS Custom Properties
 
-The widget uses Shadow DOM and exposes these CSS custom properties on its host element:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `--cc-accent` | Primary accent color | `#6366f1` |
-| `--cc-accent-hover` | Hover state of accent | `#4f46e5` |
-| `--cc-text` | Primary text color | `#ffffff` |
-| `--cc-bg` | Background color | `#0a0a0a` |
-| `--cc-bg-surface` | Surface background | `#1a1a1a` |
-| `--cc-bg-input` | Input area background | `#2a2a2a` |
-| `--cc-border` | Border color | `#333333` |
-| `--cc-text-secondary` | Secondary text | `#a0a0a0` |
-| `--cc-font` | Font family | `system-ui` |
-| `--cc-radius` | Border radius | `12px` |
-| `--cc-shadow` | Panel box shadow | `0 8px 32px rgba(0, 0, 0, 0.4)` |
-| `--cc-fab-size` | FAB button size | `56px` |
-| `--cc-panel-width` | Chat panel width | `400px` |
-| `--cc-panel-height` | Chat panel height | `560px` |
-| `--cc-focus-ring` | Focus ring | `0 0 0 2px var(--cc-bg), 0 0 0 4px var(--cc-accent)` |
+The widget uses Shadow DOM and exposes its CSS custom properties on the host element; see the [theming tokens table](/widget/theming#css-tokens) for the full list with light and dark defaults.
 
 ## Inline Mode Behavior
 

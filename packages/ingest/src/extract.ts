@@ -121,7 +121,10 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
   };
 }
 
-/** MDX syntax that isn't content, outside code fences. */
+// An inline code span (matched first, so it's kept) or an MDX component tag.
+const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z][\w.]*[^>]*>/g;
+
+/** MDX syntax that isn't content, outside code fences and inline code. */
 function withoutMdx(markdown: string): string {
   const out: string[] = [];
   let inFence = false;
@@ -133,7 +136,7 @@ function withoutMdx(markdown: string): string {
       continue;
     }
     if (/^\s*(import|export)\s/.test(line)) continue;
-    out.push(line.replace(/<\/?[A-Z][\w.]*[^>]*>/g, ''));
+    out.push(line.replace(CODE_SPAN_OR_TAG, (m) => (m.startsWith('`') ? m : '')));
   }
   return out.join('\n');
 }

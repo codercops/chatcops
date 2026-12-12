@@ -136,7 +136,7 @@ export interface WidgetConfig {
     welcomeBubble?: {
         delay?: number;
         showOnce?: boolean;
-        text: string;
+        text?: string;
     };
     placeholder?: string;
     persistence?: Persistence;
@@ -226,6 +226,8 @@ export interface WidgetLocaleStrings {
     consentButton: string;
     moreButton: string;
     downloadTranscript: string;
+    transcriptVisitor: string;
+    transcriptAssistant: string;
     privacy: string;
     newReply: string;
 }
