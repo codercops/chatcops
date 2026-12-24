@@ -2,4 +2,4 @@
 "@chatcops/core": patch
 ---
 
-Update `@anthropic-ai/sdk` to 1.20, `@google/genai` to 3.9 and `openai` to 7.72.
+Update `@anthropic-ai/sdk` to 1.22, `@google/genai` to 3.11 and `openai` to 7.77.
