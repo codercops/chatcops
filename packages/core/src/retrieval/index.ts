@@ -2,9 +2,11 @@ export type { Embedder, RetrievedChunk, RetrievalQuery, Retriever, Reranker } fr
 export {
   vectorRetriever,
   hybridRetriever,
+  keywordRetriever,
   reciprocalRankFusion,
   type VectorRetrieverOptions,
   type HybridRetrieverOptions,
+  type KeywordRetrieverOptions,
 } from './retrievers.js';
 export { retrievalQueryText } from './query.js';
 export {

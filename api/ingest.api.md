@@ -79,7 +79,7 @@ export interface IngestConfig {
         overlapTokens?: number;
         targetTokens?: number;
     };
-    embedder: Embedder;
+    embedder?: Embedder;
     store: VectorStore;
     manifest: KeyValueStore;
     metadata?: (doc: ExtractedDoc) => Record<string, MetadataValue>;
@@ -148,6 +148,8 @@ export declare function manifestKeys(index: string): {
     page: (url: string) => string;
     pages: string;
 };
+
+export declare const NO_EMBEDDER = "none";
 
 export declare function normalizeUrl(url: string): string | undefined;
 

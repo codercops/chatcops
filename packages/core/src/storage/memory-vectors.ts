@@ -9,7 +9,11 @@ import type {
 } from './types.js';
 
 export interface MemoryVectorsOptions {
-  /** The length of every vector, set by the embedder (1024 for the default). */
+  /**
+   * The length of every vector, set by the embedder (1024 for the default).
+   * 0 makes a store without embeddings, searched by words with
+   * `keywordRetriever`; its records have an empty `vector`.
+   */
   dimensions: number;
   /** Upserts that would go past this many records fail. Default 50,000. */
   maxRecords?: number;
@@ -50,8 +54,8 @@ export function segmentWords(text: string): string[] {
  */
 export function memoryVectors(options: MemoryVectorsOptions): VectorStore {
   const { dimensions } = options;
-  if (!Number.isInteger(dimensions) || dimensions < 1) {
-    throw new Error(`memoryVectors needs dimensions as a positive whole number, got ${dimensions}.`);
+  if (!Number.isInteger(dimensions) || dimensions < 0) {
+    throw new Error(`memoryVectors needs dimensions as a whole number (0 for an index without embeddings), got ${dimensions}.`);
   }
   return new MemoryVectorStore(dimensions, options.maxRecords ?? 50_000);
 }
@@ -88,6 +92,7 @@ class MemoryVectorStore implements VectorStore {
   }
 
   async query({ vector, topK, filter }: VectorQuery): Promise<ScoredRecord[]> {
+    if (this.dimensions === 0) throw new Error("This index has no embeddings, so it can't be searched by meaning. Use keywordRetriever.");
     this.checkVector(vector, 'the query');
     const norm = length(vector);
     const scored: Array<[Stored, number]> = [];

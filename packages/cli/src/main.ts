@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { hybridRetriever, vectorRetriever, type RetrievedChunk } from '@chatcops/core';
-import { ingest, manifestKeys, type IngestEvent, type IngestSource, type IngestStats } from '@chatcops/ingest';
+import { hybridRetriever, keywordRetriever, vectorRetriever, type RetrievedChunk } from '@chatcops/core';
+import { ingest, manifestKeys, NO_EMBEDDER, type IngestEvent, type IngestSource, type IngestStats } from '@chatcops/ingest';
 import { ConfigError, indexConfig, loadConfig, serverConfig } from './config.js';
 import { Cassettes } from './test/cassette.js';
 import { cassetteMode, runTests } from './test/command.js';
@@ -240,14 +240,17 @@ async function runSearch(question: string, values: Values, io: Io): Promise<numb
     const index = values.index ?? loaded.config.ingest?.index ?? 'default';
     const { embedder, store, manifest } = indexConfig(loaded);
     const meta = await manifest.get<{ embedder: string }>(manifestKeys(index).meta);
-    if (meta && meta.embedder !== embedder.id) {
+    if (meta && meta.embedder !== (embedder?.id ?? NO_EMBEDDER)) {
       throw new ConfigError(
-        `Index "${index}" was built with ${meta.embedder}, but the config's embedder is ${embedder.id}. Search it with the embedder that built it.`
+        `Index "${index}" was built ${meta.embedder === NO_EMBEDDER ? 'without embeddings' : `with ${meta.embedder}`}, but the config${embedder ? `'s embedder is ${embedder.id}` : ' has no embedder'}. Search it with the embedder that built it.`
       );
     }
     if (!meta) io.stderr.write(`Index "${index}" hasn't been built yet. Run chatcops ingest first.\n`);
-    const options = { store, embedder };
-    const retriever = store.keywordQuery ? hybridRetriever(options) : vectorRetriever(options);
+    const retriever = !embedder
+      ? keywordRetriever({ store })
+      : store.keywordQuery
+        ? hybridRetriever({ store, embedder })
+        : vectorRetriever({ store, embedder });
     const chunks = await retriever.retrieve({ text: question, topK });
 
     if (values.json) io.stdout.write(`${JSON.stringify({ question, index, chunks })}\n`);

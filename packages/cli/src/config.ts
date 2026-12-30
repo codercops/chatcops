@@ -8,7 +8,10 @@ import type { Prices } from './test/cost.js';
 
 /** `chatcops.config.ts`: what the commands index into and search. */
 export interface ChatCopsCliConfig {
-  /** The embedder the index is built and searched with. Needed by `ingest` and `search`. */
+  /**
+   * The embedder the index is built and searched with. Needed by `ingest` and
+   * `search`, unless the store has 0 dimensions and is searched by words only.
+   */
   embedder?: Embedder;
   /** Storage with `vectors` and `kv` (the manifest), such as `postgresStorage(...)`. */
   storage?: ChatCopsStorage;
@@ -54,15 +57,16 @@ export interface LoadedConfig {
 }
 
 export interface IndexConfig {
-  embedder: Embedder;
+  /** Missing for an index without embeddings. */
+  embedder?: Embedder;
   store: VectorStore;
   manifest: KeyValueStore;
 }
 
 /** What `ingest` and `search` need from the config, or a message saying what's missing. */
 export function indexConfig({ file, config }: LoadedConfig): IndexConfig {
-  if (!config.embedder) throw new ConfigError(`${file} needs an \`embedder\`, such as openaiEmbedder({ apiKey }).`);
   const store = config.store ?? config.storage?.vectors;
+  if (!config.embedder && store?.dimensions !== 0) throw new ConfigError(`${file} needs an \`embedder\`, such as openaiEmbedder({ apiKey }).`);
   const manifest = config.manifest ?? config.storage?.kv;
   if (!store) throw new ConfigError(`${file} needs a vector store: \`storage\` with vectors, or \`store\`.`);
   if (!manifest) throw new ConfigError(`${file} needs a manifest: \`storage\` with a key-value store, or \`manifest\`.`);

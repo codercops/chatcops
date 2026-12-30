@@ -25,6 +25,8 @@ export default defineConfig({
 });
 ```
 
+Leave out `embedder` to build and search an index by words only. The store then needs 0 dimensions, such as `memoryVectors({ dimensions: 0 })`.
+
 `chatcops ingest` options: `--source` (repeatable; a sitemap, a page URL, or a folder with `--base-url`), `--crawl`, `--index`, `--dry-run`, `--max-pages`, `--concurrency`, `--prune`, `--force`, `--json`. `chatcops search` options: `--index`, `--top-k`, `--json`. Run `chatcops --help` for details.
 
 `chatcops test` runs eval files (`evals/**/*.chat.yaml` by default) against the bot in the config's `server` section:

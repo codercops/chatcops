@@ -10,9 +10,9 @@ const record = (id: string, vector: number[], extra: Partial<VectorRecord> = {})
 });
 
 describe('memoryVectors', () => {
-  it('needs a positive whole number of dimensions', () => {
-    for (const dimensions of [0, -1, 1.5, Number.NaN]) {
-      expect(() => memoryVectors({ dimensions })).toThrow('positive whole number');
+  it('needs a whole number of dimensions', () => {
+    for (const dimensions of [-1, 1.5, Number.NaN]) {
+      expect(() => memoryVectors({ dimensions })).toThrow('dimensions as a whole number');
     }
     expect(memoryVectors({ dimensions: 3 }).dimensions).toBe(3);
   });
@@ -55,6 +55,14 @@ describe('memoryVectors', () => {
     const store = memoryVectors({ dimensions: 2 });
     await store.upsert([record('b', [1, 0]), record('a', [1, 0]), record('c', [1, 0])]);
     expect((await store.query({ vector: Float32Array.from([1, 0]), topK: 3 })).map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('holds records without embeddings at 0 dimensions, found by words but not by meaning', async () => {
+    const store = memoryVectors({ dimensions: 0 });
+    await store.upsert([record('a', [], { text: 'Refunds take 14 days' }), record('b', [], { text: 'Shipping is free' })]);
+    expect((await store.keywordQuery?.({ text: 'refunds', topK: 5 }))?.map((r) => r.id)).toEqual(['a']);
+    await expect(store.query({ vector: new Float32Array(0), topK: 5 })).rejects.toThrow('Use keywordRetriever');
+    await expect(store.upsert([record('c', [1, 0])])).rejects.toThrow('has 2 dimensions, but this store holds 0');
   });
 
   it('has no keyword results for a query with no words', async () => {
