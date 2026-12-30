@@ -70,67 +70,19 @@ export declare const chatRequestSchema: z.ZodObject<{
     messageId: z.ZodOptional<z.ZodString>;
     pageContext: z.ZodOptional<z.ZodObject<{
         contentSnippet: z.ZodOptional<z.ZodString>;
-        data: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodString>, Record<string, string>, Record<string, string>>>;
+        data: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         description: z.ZodOptional<z.ZodString>;
         title: z.ZodString;
         url: z.ZodString;
-    }, "strip", z.ZodTypeAny, {
-        contentSnippet?: string | undefined;
-        data?: Record<string, string> | undefined;
-        description?: string | undefined;
-        title: string;
-        url: string;
-    }, {
-        contentSnippet?: string | undefined;
-        data?: Record<string, string> | undefined;
-        description?: string | undefined;
-        title: string;
-        url: string;
-    }>>;
-    regenerate: z.ZodOptional<z.ZodUnion<[
+    }, z.core.$strip>>;
+    regenerate: z.ZodOptional<z.ZodUnion<readonly [
         z.ZodBoolean,
         z.ZodObject<{
             assistantMessageId: z.ZodString;
-        }, "strip", z.ZodTypeAny, {
-            assistantMessageId: string;
-        }, {
-            assistantMessageId: string;
-        }>
+        }, z.core.$strip>
     ]>>;
-    userData: z.ZodOptional<z.ZodEffects<z.ZodRecord<z.ZodString, z.ZodString>, Record<string, string>, Record<string, string>>>;
-}, "strip", z.ZodTypeAny, {
-    conversationId: string;
-    locale?: string | undefined;
-    message: string;
-    messageId?: string | undefined;
-    pageContext?: {
-        contentSnippet?: string | undefined;
-        data?: Record<string, string> | undefined;
-        description?: string | undefined;
-        title: string;
-        url: string;
-    } | undefined;
-    regenerate?: boolean | {
-        assistantMessageId: string;
-    } | undefined;
-    userData?: Record<string, string> | undefined;
-}, {
-    conversationId: string;
-    locale?: string | undefined;
-    message: string;
-    messageId?: string | undefined;
-    pageContext?: {
-        contentSnippet?: string | undefined;
-        data?: Record<string, string> | undefined;
-        description?: string | undefined;
-        title: string;
-        url: string;
-    } | undefined;
-    regenerate?: boolean | {
-        assistantMessageId: string;
-    } | undefined;
-    userData?: Record<string, string> | undefined;
-}>;
+    userData: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+}, z.core.$strip>;
 
 export type ChatStart = {
     ok: true;

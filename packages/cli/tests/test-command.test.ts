@@ -730,7 +730,7 @@ tests:
     const cases: Array<[Record<string, string>, RegExp, string?]> = [
       [{}, /No eval files match evals\/\*\*\/\*\.chat\.yaml/],
       [{ 'evals/a.chat.yaml': 'version: 2\nname: x\ntests: []' }, /isn't a valid eval file:\n {2}version: .*\n {2}tests: /],
-      [{ 'evals/a.chat.yaml': 'version: 1\nname: x\nextra: 1\ntests: [{ name: t, turns: [{ user: hi }] }]' }, /Unrecognized key\(s\) in object: 'extra'/],
+      [{ 'evals/a.chat.yaml': 'version: 1\nname: x\nextra: 1\ntests: [{ name: t, turns: [{ user: hi }] }]' }, /Unrecognized key: "extra"/],
       [{ 'evals/a.chat.yaml': 'version: 1\nname: x\ntests: [{ name: t, turns: [{ user: hi, expect: [{ contains: a, icontains: b }] }] }]' }, /exactly one key/],
       [{ 'evals/a.chat.yaml': 'version: 1\nname: x\ntests: [{ name: t, turns: [{ user: hi, expect: [{ smells-nice: true }, { not-smells-nice: 1 }] }] }]' }, /uses assertions that don't exist: smells-nice, not-smells-nice/],
       [{ 'evals/a.chat.yaml': 'version: 1\nname: x\ntests: [{ name: t, mocks: { tools: { refund: { success: true } } }, turns: [{ user: hi }] }]' }, /a\.chat\.yaml > t: Mocks for tools the server config doesn't have: refund/],
