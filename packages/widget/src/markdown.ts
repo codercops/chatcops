@@ -63,8 +63,10 @@ export function renderMarkdown(input: string): string {
 
   // Links (supports one level of nested parentheses in URLs). Links with an
   // unsafe scheme such as javascript: or data: are shown as plain text.
+  // Don't put a * on [^()]. Inside the outer * it doubles the time for each
+  // extra character of a URL that hasn't finished streaming.
   html = html.replace(
-    /\[([^\]]+)\]\(((?:[^()]*|\([^()]*\))*)\)/g,
+    /\[([^\]]+)\]\(((?:[^()]|\([^()]*\))*)\)/g,
     (_match, text: string, href: string) =>
       isSafeHref(href) ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>` : text
   );
