@@ -52,15 +52,15 @@ describe('citations with [n] markers (providers without native citations)', () =
     expect(provider.calls[0]).not.toHaveProperty('sources');
   });
 
-  it('turns cited numbers into source parts, one per page, and removes numbers with no source', async () => {
+  it('numbers the text and the source parts by page, and removes numbers with no source', async () => {
     const reply = 'The Team plan is $20 [1][2]. See the FAQ [3]. Made up [9].';
     const { text, sources, stored, parts } = await drain({
       provider: scriptedProvider([textStep(reply, { chunkSize: 3 })]),
       sources: SOURCES,
     });
 
-    expect(text).toBe('The Team plan is $20 [1][2]. See the FAQ [3]. Made up .');
-    // [1] and [2] are the same page, so one source part for it.
+    // [1] and [2] are the same page, so one source part for it, and the FAQ is the second page.
+    expect(text).toBe('The Team plan is $20 [1]. See the FAQ [2]. Made up .');
     expect(sources).toEqual([
       { type: 'source', sourceId: 'page-pricing', url: 'https://example.test/pricing', title: 'Page pricing', snippet: 'Text from pricing.' },
       { type: 'source', sourceId: 'page-faq', url: 'https://example.test/faq', title: 'Page faq', snippet: 'Text from faq.' },
@@ -71,6 +71,28 @@ describe('citations with [n] markers (providers without native citations)', () =
     // The stored reply matches what was streamed, and keeps the sources.
     expect(stored?.content).toBe(text);
     expect(stored?.parts?.filter((p) => p.type === 'source')).toHaveLength(2);
+  });
+
+  it('starts at [1] when only a later passage is cited', async () => {
+    const { text, sources, stored } = await drain({ provider: scriptedProvider([textStep('See the FAQ [3].', { chunkSize: 1 })]), sources: SOURCES });
+    expect(text).toBe('See the FAQ [1].');
+    expect(sources.map((s) => (s as { sourceId: string }).sourceId)).toEqual(['page-faq']);
+    expect(stored?.content).toBe(text);
+  });
+
+  it('keeps one numbering across tool rounds, and shows the model its own numbers', async () => {
+    const lookup = { name: 'lookup', description: 'lookup', inputSchema: { type: 'object' as const, properties: {} }, execute: async () => ({ success: true, data: 'ok' }) };
+    const provider = scriptedProvider([
+      toolStep([{ name: 'lookup' }], { text: 'Checking the FAQ [3]. ' }),
+      textStep('It is $20 [1], see [3].'),
+    ]);
+    const { text, sources, stored } = await drain({ provider, sources: SOURCES, tools: toolRegistry([lookup]) });
+    expect(text).toBe('Checking the FAQ [1]. It is $20 [2], see [1].');
+    expect(sources.map((s) => (s as { sourceId: string }).sourceId)).toEqual(['page-faq', 'page-pricing']);
+    expect(stored?.content).toBe(text);
+    // The sources the model was given still call the FAQ 3.
+    const sentBack = provider.calls[1].messages.at(-1)?.parts?.find((part) => part.type === 'text');
+    expect(sentBack).toMatchObject({ text: 'Checking the FAQ [3]. ' });
   });
 
   it('cites each page once across tool rounds', async () => {

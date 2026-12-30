@@ -41,12 +41,21 @@ const PARTIAL = /^\[\d{0,3}$/;
  * 0-based index; numbers that don't match a source (a model inventing `[7]`
  * with five sources) are removed. A marker split across deltas ("[" then
  * "2]") is held back until it's complete.
+ *
+ * With `numberFor`, a marker is rewritten to the number it returns for that
+ * index, and one that repeats the marker right before it is dropped: two
+ * passages from one page give `[1]`, not `[1][1]`.
  */
 export class CitationParser {
   private pending = '';
   private readonly seen = new Set<number>();
+  /** The number written last, while nothing else has come after it. */
+  private previous: number | null = null;
 
-  constructor(private readonly count: number) {}
+  constructor(
+    private readonly count: number,
+    private readonly numberFor?: (index: number) => number
+  ) {}
 
   /** Text that's safe to show now, and sources cited for the first time. */
   push(delta: string): { text: string; cited: number[] } {
@@ -63,20 +72,27 @@ export class CitationParser {
     let text = '';
     const cited: number[] = [];
     let rest = this.pending;
+    const write = (plain: string) => {
+      if (!plain) return;
+      text += plain;
+      this.previous = null;
+    };
     for (;;) {
       const open = rest.indexOf('[');
       if (open === -1) {
-        text += rest;
+        write(rest);
         rest = '';
         break;
       }
-      text += rest.slice(0, open);
+      write(rest.slice(0, open));
       rest = rest.slice(open);
       const marker = MARKER.exec(rest);
       if (marker) {
         const index = Number(marker[1]) - 1;
         if (index >= 0 && index < this.count) {
-          text += marker[0];
+          const number = this.numberFor?.(index) ?? index + 1;
+          if (!this.numberFor || number !== this.previous) text += `[${number}]`;
+          this.previous = number;
           if (!this.seen.has(index)) {
             this.seen.add(index);
             cited.push(index);
@@ -88,7 +104,7 @@ export class CitationParser {
       } else if (!final && PARTIAL.test(rest)) {
         break;
       } else {
-        text += '[';
+        write('[');
         rest = rest.slice(1);
       }
     }
@@ -98,8 +114,12 @@ export class CitationParser {
 }
 
 /** The same cleanup as `CitationParser`, for text that's already complete. */
-export function parseCitations(text: string, count: number): { text: string; cited: number[] } {
-  const parser = new CitationParser(count);
+export function parseCitations(
+  text: string,
+  count: number,
+  numberFor?: (index: number) => number
+): { text: string; cited: number[] } {
+  const parser = new CitationParser(count, numberFor);
   const first = parser.push(text);
   const last = parser.flush();
   return { text: first.text + last.text, cited: [...first.cited, ...last.cited] };
