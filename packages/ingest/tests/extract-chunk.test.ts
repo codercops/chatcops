@@ -39,6 +39,40 @@ describe('extractHtml', () => {
   });
 });
 
+describe('extractHtml on docs sites', () => {
+  const markdown = (body: string) => extractHtml(`<html><body><main>${body}</main></body></html>`, 'https://acme.test/docs').markdown;
+
+  it.each([
+    ['Starlight', '<div class="sl-heading-wrapper"><h2 id="get-a-key">Get a key</h2><a class="sl-anchor-link" href="#get-a-key"><span class="sr-only">Section titled “Get a key”</span></a></div>'],
+    ['VitePress', '<h2 id="get-a-key" tabindex="-1">Get a key <a class="header-anchor" href="#get-a-key" aria-label="Permalink to “Get a key”">\u200b</a></h2>'],
+    ['Docusaurus', '<h2 class="anchor" id="get-a-key">Get a key<a href="#get-a-key" class="hash-link" title="Direct link to Get a key">\u200b</a></h2>'],
+    ['MkDocs', '<h2 id="get-a-key">Get a key<a class="headerlink" href="#get-a-key" title="Permanent link">¶</a></h2>'],
+    ['Sphinx', '<section id="get-a-key"><h2>Get a key<a class="headerlink" href="#get-a-key">#</a></h2></section>'],
+    ['a heading that is a link', '<h2 id="get-a-key"><a href="#get-a-key">Get a key</a></h2>'],
+  ])('leaves only the heading text: %s', (_site, heading) => {
+    expect(markdown(`${heading}<p>Open the dashboard.</p>`)).toBe('## Get a key\n\nOpen the dashboard.');
+  });
+
+  it('keeps a link to another section, in a heading or after it', () => {
+    expect(markdown('<h2 id="a">Setup</h2><a href="#b">Skip to usage</a>')).toContain('Skip to usage');
+  });
+
+  it.each([
+    [
+      'Expressive Code',
+      '<pre data-language="ts"><code><div class="ec-line"><div class="code"><span>// Read the key</span></div></div><div class="ec-line"><div class="code">\n</div></div><div class="ec-line"><div class="code"><span class="indent">  </span><span>run(</span><span>key)</span></div></div></code></pre>',
+    ],
+    [
+      'Prism',
+      '<pre class="prism-code"><code><div class="token-line"><span>// Read the key</span><br></div><div class="token-line"><span style="display:inline-block"></span><br></div><div class="token-line"><span>  run(key)</span><br></div></code></pre>',
+    ],
+    ['Shiki', '<pre class="shiki"><code><span class="line"><span>// Read the key</span></span>\n<span class="line"></span>\n<span class="line"><span>  run(key)</span></span></code></pre>'],
+    ['plain text', '<pre><code>// Read the key\n\n  run(key)\n</code></pre>'],
+  ])('keeps the line breaks in code: %s', (_highlighter, code) => {
+    expect(markdown(`<p>Before.</p>${code}`)).toBe('Before.\n\n```\n// Read the key\n\n  run(key)\n```');
+  });
+});
+
 describe('extractMarkdown', () => {
   it('reads front matter, and removes MDX imports and component tags but not code', () => {
     const source = `---

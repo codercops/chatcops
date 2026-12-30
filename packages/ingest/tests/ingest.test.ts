@@ -102,6 +102,28 @@ describe('discover', () => {
     }
   });
 
+  it("doesn't follow nofollow links or Cloudflare's own pages when crawling", async () => {
+    site.set(
+      '/crawl/nf/start',
+      `<a href="/crawl/nf/a">A</a>
+       <a rel="noopener" href="/crawl/nf/b">B</a>
+       <a href="/crawl/nf/cart" rel="nofollow noopener" style="display: none">Cart</a>
+       <a rel=NoFollow href="/crawl/nf/login">Log in</a>
+       <a href="/cdn-cgi/content?id=1">Decoy</a>`
+    );
+    for (const path of ['a', 'b', 'cart', 'login']) site.set(`/crawl/nf/${path}`, '<p>Page</p>');
+    site.set('/cdn-cgi/content', '<p>Made up</p>');
+    const before = site.requests.length;
+    try {
+      const { pages, errors } = await discover([{ type: 'crawl', url: `${site.url}/crawl/nf/start` }], discoverOptions());
+      expect(errors).toEqual([]);
+      expect(pages.map((p) => p.url.replace(site.url, ''))).toEqual(['/crawl/nf/start', '/crawl/nf/a', '/crawl/nf/b']);
+      expect(site.requests.slice(before).filter((path) => /cart|login|cdn-cgi/.test(path))).toEqual([]);
+    } finally {
+      for (const path of ['/crawl/nf/start', '/crawl/nf/a', '/crawl/nf/b', '/crawl/nf/cart', '/crawl/nf/login', '/cdn-cgi/content']) site.remove(path);
+    }
+  });
+
   it('limits crawl with maxPages counting the start page', async () => {
     site.set('/crawl/mp/start', '<a href="/crawl/mp/a">A</a><a href="/crawl/mp/b">B</a><a href="/crawl/mp/c">C</a>');
     site.set('/crawl/mp/a', '<p>A</p>');
