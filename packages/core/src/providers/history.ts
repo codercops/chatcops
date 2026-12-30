@@ -184,6 +184,11 @@ function jsonLength(value: unknown): number {
   }
 }
 
+/** About how many tokens this many characters are, on the high side for English. */
+export function textTokens(characters: number): number {
+  return Math.ceil(characters / 3.5);
+}
+
 /**
  * A rough token count for budgeting, on the high side: about 3.5 characters
  * per token for English, plus a few tokens of per-message overhead. Real
@@ -195,7 +200,7 @@ export function estimateTokens(message: Pick<ChatMessage, 'content' | 'parts'>):
   const length = message.parts
     ? message.parts.reduce((sum, part) => sum + partLength(part), 0)
     : message.content.length;
-  return Math.ceil(length / 3.5) + 4;
+  return textTokens(length) + 4;
 }
 
 /** History budget used when nothing else is configured. */

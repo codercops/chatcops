@@ -114,7 +114,7 @@ describe('knowledge in the server', () => {
     const storage = memoryStorage();
     const { handleChat, cleanup } = createChatHandler({ allowAnonymous: true, provider, systemPrompt: 'Be brief.', knowledge: [source], storage });
     const out: unknown[] = [];
-    for await (const chunkText of handleChat({ conversationId: 'k6', message: 'How much is Team?' }, { protocol: 'v1' } as never)) out.push(chunkText);
+    for await (const chunkText of handleChat({ conversationId: 'k6', message: 'How much is Team?' })) out.push(chunkText);
     cleanup();
 
     expect(provider.calls[0].sources?.map((c) => c.id)).toEqual(['a', 'b']);

@@ -52,9 +52,18 @@ export interface BudgetGuard {
    * Checks the budgets before a model request. Throws `BudgetExceededError`
    * when one is used up. Resolves the most tokens left in any token budget,
    * so the caller can cap the reply length.
+   *
+   * With an `estimate` of what the request will use, that much is charged
+   * right away, so requests still running count, and so does one that never
+   * gets to report its usage. Call `settle` with the real usage however the
+   * request ends: it replaces the estimate. Only the first call counts.
    */
-  before(context: BudgetContext, step: number): Promise<{ tokensLeft?: number }>;
-  /** Charges a model request's usage. */
+  before(
+    context: BudgetContext,
+    step: number,
+    estimate?: TokenUsage
+  ): Promise<{ tokensLeft?: number; settle?: (usage: TokenUsage) => Promise<void> }>;
+  /** Charges a model request's usage, when `before` was called without an estimate. */
   after(context: BudgetContext, usage: TokenUsage): Promise<void>;
 }
 
@@ -104,8 +113,9 @@ interface Scope {
 
 /**
  * Token, reply and dollar budgets on a `CounterStore`, so they hold across
- * server instances. Checked before each model request and charged after it,
- * so a reply can go over by at most one request.
+ * server instances. Each model request is checked and charged an estimate
+ * before it's sent, then corrected to what it used, so a budget can go over
+ * by what the requests running at that moment write.
  */
 export function createBudgetGuard(
   counters: CounterStore,
@@ -142,11 +152,26 @@ export function createBudgetGuard(
   }
 
   const used = async (key: string) => (await counters.get(key))?.value ?? 0;
+  const tokensOf = (usage: TokenUsage) => usage.inputTokens + usage.outputTokens;
+  const priceOf = (usage: TokenUsage) => (budgets.price ? budgets.price(usage) : 0);
+
+  /** Adds to the counters of `list`. Either number can be negative, to give back part of an estimate. */
+  async function charge(list: Scope[], tokens: number, usd: number): Promise<void> {
+    await Promise.all(
+      list.flatMap(({ limit, key, ttlMs }) => [
+        ...(limit.tokens !== undefined && tokens !== 0 ? [counters.increment(`${key}:tokens`, tokens, ttlMs)] : []),
+        ...(limit.usd !== undefined && usd !== 0 ? [counters.increment(`${key}:usd`, usd, ttlMs)] : []),
+      ])
+    );
+  }
 
   return {
-    async before(context, step) {
+    async before(context, step, estimate) {
       let tokensLeft: number | undefined;
-      for (const { scope, limit, key, ttlMs } of scopes(context)) {
+      // Kept for `settle`, so a reply that runs past midnight is corrected on
+      // the day it was charged to.
+      const list = scopes(context);
+      for (const { scope, limit, key, ttlMs } of list) {
         if (limit.messages !== undefined && step === 1) {
           // Counted when the reply starts, atomically, so a burst can't all pass.
           const { value } = await counters.increment(`${key}:messages`, 1, ttlMs);
@@ -161,18 +186,23 @@ export function createBudgetGuard(
           throw new BudgetExceededError(scope);
         }
       }
-      return tokensLeft === undefined ? {} : { tokensLeft };
+      const left = tokensLeft === undefined ? {} : { tokensLeft };
+      if (!estimate) return left;
+
+      await charge(list, tokensOf(estimate), priceOf(estimate));
+      let settled = false;
+      return {
+        ...left,
+        async settle(usage) {
+          if (settled) return;
+          settled = true;
+          await charge(list, tokensOf(usage) - tokensOf(estimate), priceOf(usage) - priceOf(estimate));
+        },
+      };
     },
 
     async after(context, usage) {
-      const tokens = usage.inputTokens + usage.outputTokens;
-      const usd = budgets.price ? budgets.price(usage) : 0;
-      await Promise.all(
-        scopes(context).flatMap(({ limit, key, ttlMs }) => [
-          ...(limit.tokens !== undefined && tokens > 0 ? [counters.increment(`${key}:tokens`, tokens, ttlMs)] : []),
-          ...(limit.usd !== undefined && usd > 0 ? [counters.increment(`${key}:usd`, usd, ttlMs)] : []),
-        ])
-      );
+      await charge(scopes(context), tokensOf(usage), priceOf(usage));
     },
   };
 }
