@@ -438,13 +438,22 @@ async function crawlSite(
   }
 }
 
-/** Same-origin `<a href>` links on a page, resolved and filtered. */
+const REL = /\srel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+
+/**
+ * Same-origin `<a href>` links on a page, resolved and filtered. Links marked
+ * `nofollow` are left alone, and so is everything under `/cdn-cgi/`, which
+ * Cloudflare serves and not the site: for crawlers that follow hidden nofollow
+ * links, that's pages of made-up text.
+ */
 function extractLinks(html: string, baseUrl: string, origin: string): string[] {
   const links: string[] = [];
   const anchorRegex = /<a\s+[^>]*?(?<=\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
   for (const match of html.matchAll(anchorRegex)) {
     const raw = match[1] ?? match[2] ?? match[3];
     if (!raw) continue;
+    const rel = REL.exec(match[0]);
+    if (rel && (rel[1] ?? rel[2] ?? rel[3]).toLowerCase().split(/\s+/).includes('nofollow')) continue;
     const clean = raw.replace(/&amp;/g, '&').trim();
     if (!clean) continue;
     // Skip mailto:, tel:, and other non-http(s) schemes.
@@ -461,6 +470,7 @@ function extractLinks(html: string, baseUrl: string, origin: string): string[] {
     if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') continue;
     // Same origin only.
     if (resolved.origin !== origin) continue;
+    if (resolved.pathname.startsWith('/cdn-cgi/')) continue;
     links.push(resolved.href);
   }
   return links;

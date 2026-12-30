@@ -65,6 +65,8 @@ export function extractHtml(html: string, url: string, selector?: string): Extra
 
   for (const element of [...document.querySelectorAll(INVISIBLE)]) element.remove();
   removeComments(document);
+  removeHeadingLinks(document as unknown as Document);
+  keepCodeLines(document as unknown as Document);
 
   let contentHtml: string | undefined;
   let title = pageTitle;
@@ -167,6 +169,53 @@ function removeComments(document: { createTreeWalker?: unknown; querySelectorAll
     for (const child of [...Array.from(node.childNodes ?? [])]) {
       if (child.nodeType === 8) child.remove();
     }
+  }
+}
+
+/**
+ * Docs sites put a link to a heading in it or next to it, with text such as
+ * "#" or "Section titled Pricing". That would end up in the heading. A link
+ * that is the whole heading stays.
+ */
+function removeHeadingLinks(document: Document): void {
+  for (const heading of [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]) {
+    for (const link of [...heading.querySelectorAll('a[href^="#"]')]) {
+      const rest = (heading.textContent ?? '').replace(link.textContent ?? '', '');
+      if (/[\p{L}\p{N}]/u.test(rest)) link.remove();
+    }
+    if (!heading.id) continue;
+    for (const next of [heading.previousElementSibling, heading.nextElementSibling]) {
+      if (next?.localName === 'a' && [`#${heading.id}`, `#${encodeURIComponent(heading.id)}`].includes(next.getAttribute('href') ?? '')) next.remove();
+    }
+  }
+}
+
+const CODE_LINE = new Set(['div', 'p', 'li', 'tr']);
+
+/**
+ * Highlighters such as Expressive Code (Starlight) and Prism (Docusaurus) put
+ * each line of a code block in its own element, with no line break between
+ * them. As plain text the lines would run together, so the breaks are added.
+ */
+function keepCodeLines(document: Document): void {
+  for (const pre of [...document.querySelectorAll('pre')]) {
+    if (!pre.querySelector('div, p, li, tr, br')) continue;
+    let text = '';
+    const endLine = () => {
+      if (text && !text.endsWith('\n')) text += '\n';
+    };
+    const read = (node: Node) => {
+      if (node.nodeType === 3) text += node.textContent ?? '';
+      if (node.nodeType !== 1) return;
+      const name = (node as Element).localName;
+      if (name === 'br') text += '\n';
+      const line = CODE_LINE.has(name);
+      if (line) endLine();
+      for (const child of [...node.childNodes]) read(child);
+      if (line) endLine();
+    };
+    read(pre);
+    (pre.querySelector('code') ?? pre).textContent = text;
   }
 }
 
