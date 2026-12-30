@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- df79dfc: Budgets count every reply. A reply is charged an estimate before the model is asked, then corrected to what it used however it ends, including when the visitor leaves halfway, the request fails or the provider reports no usage. Per-IP limits count IPv6 visitors by /64 network.
+- df79dfc: Budgets count every reply. A reply is charged an estimate before the model is asked, then corrected to the usage the provider reports. When a reply is cut short, the input and the output received so far are counted. Reasoning tokens that a provider doesn't stream, such as OpenAI's, are not, so set a `messages` limit as well. Per-IP limits count IPv6 visitors by /64 network.
 - 3a111a8: Update `@anthropic-ai/sdk` to 1.25, `@google/genai` to 3.12 and `openai` to 7.82.
 
 ## 1.2.1
