@@ -1,5 +1,12 @@
 # @chatcops/core
 
+## 1.2.2
+
+### Patch Changes
+
+- df79dfc: Budgets count every reply. A reply is charged an estimate before the model is asked, then corrected to what it used however it ends, including when the visitor leaves halfway, the request fails or the provider reports no usage. Per-IP limits count IPv6 visitors by /64 network.
+- 3a111a8: Update `@anthropic-ai/sdk` to 1.25, `@google/genai` to 3.12 and `openai` to 7.82.
+
 ## 1.2.1
 
 ### Patch Changes
