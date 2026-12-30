@@ -104,13 +104,13 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
   const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(body);
   if (front) {
     for (const line of front[1].split(/\r?\n/)) {
-      const field = /^(\w+):\s*(.*)$/.exec(line);
+      const field = /^(\w+):(.*)$/.exec(line);
       if (field) frontMatter[field[1]] = field[2].trim().replace(/^(['"])(.*)\1$/, '$2');
     }
     body = body.slice(front[0].length);
   }
   body = withoutMdx(body);
-  const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
+  const heading = /^#[^\S\r\n](.*\S)/m.exec(body)?.[1]?.trim();
   const title = frontMatter.title || heading;
   return {
     url,
@@ -122,7 +122,7 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
 }
 
 // An inline code span (matched first, so it's kept) or an MDX component tag.
-const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z][\w.]*[^>]*>/g;
+const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z][^>]*>/g;
 
 /** MDX syntax that isn't content, outside code fences and inline code. */
 function withoutMdx(markdown: string): string {
@@ -153,7 +153,7 @@ function removeComments(document: { createTreeWalker?: unknown; querySelectorAll
 /** At most one blank line in a row, no trailing spaces. */
 function tidy(markdown: string): string {
   return markdown
-    .replace(/[ \t]+$/gm, '')
+    .replace(/(?<![ \t])[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

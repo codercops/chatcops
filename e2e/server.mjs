@@ -295,8 +295,9 @@ const server = createServer(async (req, res) => {
     res.writeHead(404);
     res.end('Not found');
   } catch (error) {
+    console.error('e2e server error:', error);
     res.writeHead(500);
-    res.end(String(error));
+    res.end('Server error');
   }
 });
 
@@ -329,8 +330,9 @@ const apiServer = createServer(async (req, res) => {
     res.writeHead(404);
     res.end('Not found');
   } catch (error) {
+    console.error('e2e server error:', error);
     res.writeHead(500);
-    res.end(String(error));
+    res.end('Server error');
   }
 });
 
