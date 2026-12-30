@@ -323,6 +323,16 @@ export function runStorageConformance(
         expect(await counters.get(uniqueId('counter-missing'))).toBeNull();
       });
 
+      it('takes fractions, and gives back with a negative number', async (ctx) => {
+        const counters = storage.counters;
+        if (!counters) return ctx.skip();
+        const key = uniqueId('counter-negative');
+        await counters.increment(key, 1_200, 60_000);
+        expect((await counters.increment(key, -1_150, 60_000)).value).toBe(50);
+        expect((await counters.increment(key, 0.25, 60_000)).value).toBeCloseTo(50.25);
+        expect((await counters.get(key))?.value).toBeCloseTo(50.25);
+      });
+
       it.skipIf(skip.has('counter-concurrency'))('counts every concurrent increment exactly once', async (ctx) => {
         const counters = storage.counters;
         if (!counters) return ctx.skip();

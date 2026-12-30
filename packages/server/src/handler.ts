@@ -33,6 +33,7 @@ import {
   type WireErrorCode,
   type WirePart,
 } from '@chatcops/core';
+import { ipBucket } from './client-ip.js';
 import type { ChatCopsServerConfig, ValidatedChatRequest } from './config.js';
 import { chatRequestSchema } from './config.js';
 import { allowedOriginsOf } from './security/origin-policy.js';
@@ -174,7 +175,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     }
 
     if (clientIp) {
-      const limit = await rateLimiter.check(clientIp);
+      const limit = await rateLimiter.check(ipBucket(clientIp));
       if (!limit.allowed) {
         const retryAfterMs = limit.retryAfterMs ?? 1000;
         // 0.5 widgets read seconds.
@@ -387,7 +388,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
       logger: log,
       signal,
       ...(budgetGuard
-        ? { budget: { guard: guardFor(user?.tier) ?? budgetGuard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: clientIp } : {}) } } }
+        ? { budget: { guard: guardFor(user?.tier) ?? budgetGuard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: ipBucket(clientIp) } : {}) } } }
         : {}),
       onPart: (part) => {
         if (part.type !== 'lead-captured') return;
@@ -429,11 +430,17 @@ export function createChatHandler(config: ChatCopsServerConfig) {
 
     let failure: Extract<WirePart, { type: 'error' }> | undefined;
     let next = await turn.next();
-    while (!next.done) {
-      const part = next.value;
-      if (part.type === 'error') failure = part;
-      yield part;
-      next = await turn.next();
+    try {
+      while (!next.done) {
+        const part = next.value;
+        if (part.type === 'error') failure = part;
+        yield part;
+        next = await turn.next();
+      }
+    } finally {
+      // The reader stopped early: end the turn too, so what the model wrote
+      // so far is charged to the budgets.
+      if (!next.done) await turn.return(undefined as never);
     }
 
     const result = next.value;

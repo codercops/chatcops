@@ -254,7 +254,7 @@ Provider errors don't throw. They end the turn with an `error` part and a `finis
 | `signal` | Aborts the turn, for example when the visitor disconnects. The reply is saved as `aborted` |
 | `exposeUsage` | Adds token usage to the `finish` part |
 | `logger` | Where warnings and tool errors go. Default `consoleLogger()` |
-| `budget` | `{ guard, context }`: checked before each model request and charged after it |
+| `budget` | `{ guard, context }`: checked before each model request, charged an estimate, then corrected to what it used |
 | `onPersist(message, { final })` | Saves the reply: after each tool round with `final: false`, and once at the end with `final: true` |
 | `onPart(part)` | Called as each tool call, tool result and emitted part (a captured lead) is added |
 

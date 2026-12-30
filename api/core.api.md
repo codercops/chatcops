@@ -84,7 +84,8 @@ export declare class BudgetExceededError extends Error {
 }
 
 export interface BudgetGuard {
-    before(context: BudgetContext, step: number): Promise<{
+    before(context: BudgetContext, step: number, estimate?: TokenUsage): Promise<{
+        settle?: (usage: TokenUsage) => Promise<void>;
         tokensLeft?: number;
     }>;
     after(context: BudgetContext, usage: TokenUsage): Promise<void>;

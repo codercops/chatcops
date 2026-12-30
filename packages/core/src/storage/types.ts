@@ -70,6 +70,8 @@ export interface CounterStore {
   /**
    * Adds `by` and returns the new value. A missing or expired counter starts
    * from zero and expires `ttlMs` from now; later increments keep that expiry.
+   * `by` can be a fraction, and negative: budgets charge an estimate first and
+   * give back what wasn't used.
    */
   increment(key: string, by: number, ttlMs: number): Promise<CounterValue>;
   get(key: string): Promise<CounterValue | null>;
