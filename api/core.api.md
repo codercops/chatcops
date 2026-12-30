@@ -419,6 +419,31 @@ export interface HybridRetrieverOptions extends VectorRetrieverOptions {
     rrfK?: number;
 }
 
+export interface IndexFile {
+    version: 1;
+    embedder: string | null;
+    dimensions: number;
+    chunks: IndexFileChunk[];
+}
+
+export interface IndexFileChunk {
+    id: string;
+    text: string;
+    source: VectorSource;
+    metadata?: Record<string, MetadataValue>;
+    vector?: string;
+}
+
+export declare function indexFileRetriever(options: IndexFileRetrieverOptions): Retriever;
+
+export interface IndexFileRetrieverOptions {
+    read: () => Promise<string | object>;
+    embedder?: Embedder;
+    refreshMs?: number;
+    candidates?: number;
+    reranker?: Reranker;
+}
+
 export declare function isAIProvider(value: unknown): value is AIProvider;
 
 export declare function isConflictError(error: unknown): error is ConflictError;
@@ -863,6 +888,8 @@ export interface TextPart {
     text: string;
     providerMetadata?: ProviderMetadata;
 }
+
+export declare function toIndexFile(records: VectorRecord[], embedder?: Pick<Embedder, 'id' | 'dimensions'>): IndexFile;
 
 export interface TokenUsage {
     inputTokens: number;

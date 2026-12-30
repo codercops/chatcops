@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { hybridRetriever, keywordRetriever, vectorRetriever, type RetrievedChunk } from '@chatcops/core';
-import { ingest, manifestKeys, NO_EMBEDDER, type IngestEvent, type IngestSource, type IngestStats } from '@chatcops/ingest';
-import { ConfigError, indexConfig, loadConfig, serverConfig } from './config.js';
+import { hybridRetriever, indexFileRetriever, keywordRetriever, vectorRetriever, type RetrievedChunk, type Retriever } from '@chatcops/core';
+import { buildIndexFile, ingest, manifestKeys, NO_EMBEDDER, type IngestEvent, type IngestSource, type IngestStats } from '@chatcops/ingest';
+import { ConfigError, indexConfig, loadConfig, serverConfig, type LoadedConfig } from './config.js';
 import { Cassettes } from './test/cassette.js';
 import { cassetteMode, runTests } from './test/command.js';
 
@@ -38,6 +39,8 @@ Ingest options:
                         .md/.mdx/.html files (with --base-url). Repeatable. Replaces the config's sources.
   --crawl <url>         Crawl same-origin pages starting at url. Replaces the config's sources.
   --base-url <url>      Where a folder source is published
+  --out <file>          Write the index to one JSON file instead of a database. Needs no config file;
+                        without an embedder in the config, the index is searched by words only.
   --index <name>        Index name (default "default")
   --dry-run             Discover, extract and chunk; write and embed nothing
   --max-pages <n>       Index at most n pages
@@ -49,6 +52,7 @@ Ingest options:
   --json                One JSON object per line, for CI
 
 Search options:
+  --file <file>         Search an index file written with ingest --out
   --index <name>        Index name (default "default")
   --top-k <n>           Chunks to show (default 5)
   --json                JSON output
@@ -111,12 +115,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       try {
         const headers = values.header?.map(parseHeader);
         if (url) {
-          let loaded: Awaited<ReturnType<typeof loadConfig>> | undefined;
-          try {
-            loaded = await loadConfig(io.cwd, values.config);
-          } catch (error) {
-            if (values.config || !(error instanceof ConfigError) || !error.message.startsWith('No config file found.')) throw error;
-          }
+          const loaded = await loadOptionalConfig(io.cwd, values.config);
           try {
             return await runTests(undefined, rest, values, io, cassettes, loaded?.config ?? {}, { url, headers });
           } finally {
@@ -150,6 +149,8 @@ function parse(argv: string[]) {
       source: { type: 'string', multiple: true },
       crawl: { type: 'string' },
       'base-url': { type: 'string' },
+      out: { type: 'string' },
+      file: { type: 'string' },
       index: { type: 'string' },
       'dry-run': { type: 'boolean' },
       'max-pages': { type: 'string' },
@@ -188,53 +189,126 @@ function parseHeader(value: string): [string, string] {
 
 export type Values = ReturnType<typeof parse>['values'];
 
+/** The config for a command that can do without one: undefined when there's no config file and none was asked for. */
+async function loadOptionalConfig(cwd: string, path: string | undefined): Promise<LoadedConfig | undefined> {
+  try {
+    return await loadConfig(cwd, path);
+  } catch (error) {
+    if (path || !(error instanceof ConfigError) || !error.message.startsWith('No config file found.')) throw error;
+    return undefined;
+  }
+}
+
 async function runIngest(values: Values, io: Io): Promise<number> {
   const maxPages = wholeNumber(values['max-pages'], '--max-pages');
   const concurrency = wholeNumber(values.concurrency, '--concurrency');
-  const loaded = await loadConfig(io.cwd, values.config);
+  if (values.out !== undefined) {
+    if (!values.out.trim()) throw new ConfigError('--out needs a file name, such as chatcops-index.json.');
+    const kept = (['index', 'prune', 'force'] as const).find((flag) => values[flag]);
+    if (kept) throw new ConfigError(`--${kept} can't be used with --out: the file is written from scratch each time.`);
+  }
+  const loaded = values.out ? await loadOptionalConfig(io.cwd, values.config) : await loadConfig(io.cwd, values.config);
+  const config = loaded?.config ?? {};
   try {
-    const target = indexConfig(loaded);
+    const target = values.out || !loaded ? undefined : indexConfig(loaded);
     const cliSources: IngestSource[] = [];
     if (values.crawl) cliSources.push({ type: 'crawl', url: values.crawl });
     if (values.source?.length) cliSources.push(...values.source.map((source) => toSource(source, values['base-url'], io.cwd)));
-    const sources = cliSources.length ? cliSources : loaded.config.ingest?.sources;
+    const sources = cliSources.length ? cliSources : config.ingest?.sources;
     if (!sources?.length) throw new ConfigError('Nothing to ingest: pass --source, --crawl, or set ingest.sources in the config.');
 
     // A model only runs with --contextualize, so a run never spends on one by surprise: the config holds which.
-    if (values.contextualize && !loaded.config.ingest?.contextualize) {
+    if (values.contextualize && !config.ingest?.contextualize) {
       throw new ConfigError(
         "--contextualize needs a model: set ingest.contextualize.provider in the config, as a provider config such as { type: 'claude', apiKey: '...' } or a provider object."
       );
     }
 
     const json = !!values.json;
-    const stats = await ingest({
-      ...loaded.config.ingest,
-      contextualize: values.contextualize ? loaded.config.ingest?.contextualize : false,
+    const dryRun = !!values['dry-run'];
+    const options = {
+      ...config.ingest,
+      contextualize: values.contextualize ? config.ingest?.contextualize : (false as const),
       sources,
-      ...(values.index ? { index: values.index } : {}),
       ...(maxPages !== undefined ? { maxPages } : {}),
       ...(concurrency !== undefined ? { concurrency } : {}),
+      dryRun,
+      onEvent: (event: IngestEvent) => void (json ? io.stdout.write(`${JSON.stringify(event)}\n`) : io.stderr.write(describe(event))),
+    };
+
+    if (!target) {
+      const { file, stats } = await buildIndexFile({ ...options, embedder: config.embedder });
+      const path = resolve(io.cwd, values.out as string);
+      // An empty index would only replace a good file with one that answers nothing.
+      const written = dryRun || !file.chunks.length ? undefined : await writeWhole(path, `${JSON.stringify(file)}\n`);
+      if (json) io.stdout.write(`${JSON.stringify({ type: 'done', dryRun, stats, ...(written ? { file: path, bytes: written } : {}) })}\n`);
+      else {
+        io.stdout.write(summary(stats, dryRun));
+        if (written) io.stdout.write(`Wrote ${values.out} (${Math.ceil(written / 1024)} KB, ${file.embedder ? `embedded with ${file.embedder}` : 'no embeddings, searched by words only'}).\n`);
+      }
+      if (!dryRun && !written) {
+        io.stderr.write(`Found nothing to index, so ${values.out} wasn't written.\n`);
+        return EXIT.problems;
+      }
+      return stats.failed || stats.errors.length ? EXIT.problems : EXIT.ok;
+    }
+
+    const stats = await ingest({
+      ...options,
+      ...(values.index ? { index: values.index } : {}),
       embedder: target.embedder,
       store: target.store,
       manifest: target.manifest,
-      dryRun: !!values['dry-run'],
       force: !!values.force,
       prune: !!values.prune,
-      onEvent: (event) => (json ? io.stdout.write(`${JSON.stringify(event)}\n`) : io.stderr.write(describe(event))),
     });
 
-    if (json) io.stdout.write(`${JSON.stringify({ type: 'done', dryRun: !!values['dry-run'], stats })}\n`);
-    else io.stdout.write(summary(stats, !!values['dry-run']));
+    if (json) io.stdout.write(`${JSON.stringify({ type: 'done', dryRun, stats })}\n`);
+    else io.stdout.write(summary(stats, dryRun));
     return stats.failed || stats.errors.length ? EXIT.problems : EXIT.ok;
   } finally {
-    await loaded.close();
+    await loaded?.close();
   }
+}
+
+/** Writes next to the file and renames, so a reader never sees half of it. Returns the size in bytes. */
+async function writeWhole(path: string, text: string): Promise<number> {
+  await mkdir(dirname(path), { recursive: true });
+  const partial = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile(partial, text);
+    await rename(partial, path);
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
+  return Buffer.byteLength(text);
 }
 
 async function runSearch(question: string, values: Values, io: Io): Promise<number> {
   if (!question.trim()) throw new ConfigError('What should I search for? chatcops search "how much is the Team plan?"');
   const topK = wholeNumber(values['top-k'], '--top-k') ?? 5;
+  const show = async (retriever: Retriever, index: string) => {
+    const chunks = await retriever.retrieve({ text: question, topK });
+    if (values.json) io.stdout.write(`${JSON.stringify({ question, index, chunks })}\n`);
+    else io.stdout.write(chunks.length ? chunks.map(formatChunk).join('\n') : 'Nothing found.\n');
+    return EXIT.ok;
+  };
+
+  if (values.file) {
+    if (values.index) throw new ConfigError("--index can't be used with --file: a file holds one index.");
+    const path = resolve(io.cwd, values.file);
+    const content = await readFile(path, 'utf8').catch(() => {
+      throw new ConfigError(`No index file at ${path}. Write one with chatcops ingest --out ${values.file}.`);
+    });
+    const loaded = await loadOptionalConfig(io.cwd, values.config);
+    try {
+      return await show(indexFileRetriever({ read: async () => content, embedder: loaded?.config.embedder }), values.file);
+    } finally {
+      await loaded?.close();
+    }
+  }
+
   const loaded = await loadConfig(io.cwd, values.config);
   try {
     const index = values.index ?? loaded.config.ingest?.index ?? 'default';
@@ -251,11 +325,7 @@ async function runSearch(question: string, values: Values, io: Io): Promise<numb
       : store.keywordQuery
         ? hybridRetriever({ store, embedder })
         : vectorRetriever({ store, embedder });
-    const chunks = await retriever.retrieve({ text: question, topK });
-
-    if (values.json) io.stdout.write(`${JSON.stringify({ question, index, chunks })}\n`);
-    else io.stdout.write(chunks.length ? chunks.map(formatChunk).join('\n') : 'Nothing found.\n');
-    return EXIT.ok;
+    return await show(retriever, index);
   } finally {
     await loaded.close();
   }

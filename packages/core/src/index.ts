@@ -106,6 +106,9 @@ export type {
   VectorRetrieverOptions,
   HybridRetrieverOptions,
   KeywordRetrieverOptions,
+  IndexFile,
+  IndexFileChunk,
+  IndexFileRetrieverOptions,
 } from './retrieval/index.js';
 export {
   openaiEmbedder,
@@ -122,6 +125,8 @@ export {
   vectorRetriever,
   hybridRetriever,
   keywordRetriever,
+  indexFileRetriever,
+  toIndexFile,
   reciprocalRankFusion,
   retrievalQueryText,
   CitationParser,

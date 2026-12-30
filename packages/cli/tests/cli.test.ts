@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EXIT, main, toSource } from '../src/index.js';
@@ -244,6 +244,68 @@ export default {
     expect(await run(['search', 'refund policy'], embedded)).toMatchObject({
       code: EXIT.unusable,
       stderr: expect.stringContaining("was built without embeddings, but the config's embedder is test:fake@4"),
+    });
+  });
+
+  describe('index files', () => {
+    const empty = () => mkdtempSync(join(TMP, 'file-'));
+
+    it('writes one with --out and searches it with --file, with no config file', async () => {
+      const cwd = empty();
+      const built = await run(['ingest', '--source', `${site.url}/pricing`, '--source', `${site.url}/refunds`, '--out', 'data/index.json'], cwd);
+      expect(built).toMatchObject({ code: EXIT.ok, stdout: expect.stringMatching(/Wrote data\/index\.json \(\d+ KB, no embeddings, searched by words only\)\./) });
+      expect(readdirSync(join(cwd, 'data'))).toEqual(['index.json']);
+
+      const found = await run(['search', 'refund policy', '--file', 'data/index.json', '--json'], cwd);
+      expect(found).toMatchObject({ code: EXIT.ok, stderr: '' });
+      expect(JSON.parse(found.stdout)).toMatchObject({ index: 'data/index.json', chunks: [{ source: { url: `${site.url}/refunds` } }] });
+    });
+
+    it('uses the embedder and sources in the config when there is one', async () => {
+      const cwd = project({ shared: 'out' });
+      expect((await run(['ingest', '--out', 'index.json'], cwd)).stdout).toContain('embedded with test:fake@4');
+      expect((await run(['search', 'pricing', '--file', 'index.json'], cwd)).stdout).toContain(`${site.url}/pricing`);
+      const other = project({ shared: 'out', embedderId: 'test:other@4' });
+      expect(await run(['search', 'pricing', '--file', join(cwd, 'index.json')], other)).toMatchObject({
+        code: EXIT.unusable,
+        stderr: expect.stringContaining('was built with test:fake@4, not test:other@4'),
+      });
+    });
+
+    it('writes the pages that worked when one fails, and exits 1', async () => {
+      const cwd = empty();
+      const { code, stdout } = await run(['ingest', '--source', `${site.url}/pricing`, '--source', `${site.url}/gone`, '--out', 'index.json', '--json'], cwd);
+      expect(code).toBe(EXIT.problems);
+      const done = JSON.parse(stdout.trim().split('\n').at(-1) as string);
+      expect(done).toMatchObject({ type: 'done', stats: { indexed: 1, failed: 1 }, file: join(cwd, 'index.json') });
+      expect(done.bytes).toBe(readFileSync(join(cwd, 'index.json')).length);
+    });
+
+    it('keeps the file that is there when nothing was found, and on a dry run', async () => {
+      const cwd = empty();
+      writeFileSync(join(cwd, 'index.json'), 'the last good one');
+      expect(await run(['ingest', '--source', `${site.url}/gone`, '--out', 'index.json'], cwd)).toMatchObject({
+        code: EXIT.problems,
+        stderr: expect.stringContaining("index.json wasn't written"),
+      });
+      expect(await run(['ingest', '--source', `${site.url}/pricing`, '--out', 'index.json', '--dry-run'], cwd)).toMatchObject({ code: EXIT.ok, stdout: expect.not.stringContaining('Wrote') });
+      expect(readFileSync(join(cwd, 'index.json'), 'utf8')).toBe('the last good one');
+    });
+
+    it("explains what's wrong with the flags or the file", async () => {
+      const cwd = empty();
+      const source = ['--source', `${site.url}/pricing`];
+      for (const flag of [['--prune'], ['--force'], ['--index', 'docs']]) {
+        expect(await run(['ingest', ...source, '--out', 'index.json', ...flag], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining(`${flag[0]} can't be used with --out`) });
+      }
+      expect(existsSync(join(cwd, 'index.json'))).toBe(false);
+      expect(await run(['ingest', ...source, '--out', ''], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining('--out needs a file name') });
+      expect(await run(['ingest', '--out', 'index.json'], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining('Nothing to ingest') });
+      expect(await run(['ingest', ...source, '--out', 'index.json', '--config', 'missing.mjs'], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining('No config file at') });
+      expect(await run(['search', 'price', '--file', 'nope.json'], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining('No index file at') });
+      expect(await run(['search', 'price', '--file', 'nope.json', '--index', 'docs'], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining("--index can't be used with --file") });
+      writeFileSync(join(cwd, 'package.json'), '{}');
+      expect(await run(['search', 'price', '--file', 'package.json'], cwd)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining("isn't an index file") });
     });
   });
 
