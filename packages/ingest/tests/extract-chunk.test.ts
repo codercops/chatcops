@@ -93,7 +93,7 @@ import React from 'react';
 
   it('stays fast on long runs of tabs and on unclosed tags', () => {
     const start = performance.now();
-    extractMarkdown(`x${'\t'.repeat(50_000)}y\n\n<A${'.'.repeat(50_000)}`, 'https://acme.test/odd');
+    extractMarkdown(`x${'\t'.repeat(50_000)}y\n\n<A${'.'.repeat(50_000)}\n\n${'<A'.repeat(50_000)}`, 'https://acme.test/odd');
     expect(performance.now() - start).toBeLessThan(500);
   });
 });

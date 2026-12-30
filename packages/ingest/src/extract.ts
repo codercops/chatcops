@@ -121,8 +121,28 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
   };
 }
 
-// An inline code span (matched first, so it's kept) or an MDX component tag.
-const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z][^>]*>/g;
+// An inline code span (matched first, so it's kept) or the start of an MDX component tag.
+const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z]/g;
+
+/** A line without its component tags. Each tag runs to the next `>`. */
+function withoutTags(line: string): string {
+  const pattern = new RegExp(CODE_SPAN_OR_TAG);
+  let out = '';
+  let from = 0;
+  let match = pattern.exec(line);
+  while (match) {
+    if (!match[0].startsWith('`')) {
+      const close = line.indexOf('>', pattern.lastIndex);
+      // Nothing after this point can be a whole tag.
+      if (close === -1) break;
+      out += line.slice(from, match.index);
+      from = close + 1;
+      pattern.lastIndex = from;
+    }
+    match = pattern.exec(line);
+  }
+  return out + line.slice(from);
+}
 
 /** MDX syntax that isn't content, outside code fences and inline code. */
 function withoutMdx(markdown: string): string {
@@ -136,7 +156,7 @@ function withoutMdx(markdown: string): string {
       continue;
     }
     if (/^\s*(import|export)\s/.test(line)) continue;
-    out.push(line.replace(CODE_SPAN_OR_TAG, (m) => (m.startsWith('`') ? m : '')));
+    out.push(withoutTags(line));
   }
   return out.join('\n');
 }
