@@ -33,7 +33,7 @@ function entries(dir, exportsMap) {
     for (const name of readdirSync(folder).sort()) {
       if (!name.endsWith(ending)) continue;
       const stem = name.slice(0, -ending.length);
-      found.push({ key: key.replace('*', stem), pattern: key, file: join(folder, name) });
+      found.push({ key: key.replaceAll('*', () => stem), pattern: key, file: join(folder, name) });
     }
   }
   return found;

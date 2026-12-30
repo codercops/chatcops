@@ -171,7 +171,7 @@ export class ChatClient {
       // conversation without Turnstile; without one it may give the
       // conversation a new id.
       if (response.status === 401) {
-        const minted = await post(this.apiUrl.replace(/\/?(\?.*)?$/, '/session$1'), {
+        const minted = await post(this.apiUrl.replace(/\/?(\?.*|$)/, '/session$1'), {
           conversationId: request.conversationId,
           previousToken: saved.token,
           userToken: await this.resolveUserToken(),

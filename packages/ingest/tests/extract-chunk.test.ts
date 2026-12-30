@@ -86,6 +86,16 @@ import React from 'react';
   it('takes the title from the first heading without front matter', () => {
     expect(extractMarkdown('# Hello\n\nText', 'https://acme.test/x').title).toBe('Hello');
   });
+
+  it('skips a heading with no text when it looks for the title', () => {
+    expect(extractMarkdown('# <Logo />\n\nIntro.\n\n# Setup\n', 'https://acme.test/setup').title).toBe('Setup');
+  });
+
+  it('stays fast on long runs of tabs and on unclosed tags', () => {
+    const start = performance.now();
+    extractMarkdown(`x${'\t'.repeat(50_000)}y\n\n<A${'.'.repeat(50_000)}\n\n${'<A'.repeat(50_000)}`, 'https://acme.test/odd');
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('estimateTokens', () => {
@@ -141,6 +151,18 @@ describe('chunkDoc', () => {
 
   it('does not treat a # at the start of a paragraph line, or a four-level heading, as a heading', () => {
     expect(chunkDoc(doc('Intro.\n\n#hashtag is not a heading\n\n#### Deep\n\nText.')).map((c) => c.section)).toEqual([undefined]);
+  });
+
+  it.each(['# ', '#\t', '### \r', '#\r\n\r\nText'])('gets past the empty heading %j', (markdown) => {
+    // It used to read the same line forever.
+    const chunks = chunkDoc({ url: 'https://acme.test/', markdown: `Before.\n\n${markdown}\n\nAfter.` });
+    expect(chunks.map((chunk) => chunk.text).join('\n')).toMatch(/^Before\.[^#]*After\.$/);
+  });
+
+  it('stays fast on a heading with a long run of tabs', () => {
+    const start = performance.now();
+    chunkDoc({ url: 'https://acme.test/', markdown: `# a${'\t'.repeat(50_000)}b` });
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it('packs paragraphs up to the target, with overlap from the previous chunk', () => {

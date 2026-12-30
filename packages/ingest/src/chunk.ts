@@ -56,6 +56,21 @@ export function chunkDoc(doc: ExtractedDoc, options: ChunkOptions = {}): Chunk[]
   return chunks;
 }
 
+/**
+ * A level 1 to 3 heading. A closing run of # is dropped only when a space comes
+ * before it, as in CommonMark: the # of `C#` is part of the title. The title is
+ * empty for a heading with no text.
+ */
+function parseHeading(line: string): { level: number; title: string } | null {
+  const marks = /^#{1,3}(?=\s)/.exec(line);
+  if (!marks) return null;
+  let title = line.slice(marks[0].length).trim();
+  let end = title.length;
+  while (end > 0 && title[end - 1] === '#') end--;
+  if (end > 0 && end < title.length && /\s/.test(title[end - 1])) title = title.slice(0, end).trimEnd();
+  return { level: marks[0].length, title };
+}
+
 function sections(markdown: string): Section[] {
   const out: Section[] = [];
   // The current heading at each level (1 to 3); a heading clears the ones below it.
@@ -69,12 +84,11 @@ function sections(markdown: string): Section[] {
 
   for (let i = 0; i < lines.length; ) {
     const line = lines[i];
-    // A closing run of # is dropped only when a space comes before it, as in CommonMark: the # of `C#` is part of the title.
-    const heading = /^(#{1,3})\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
+    const heading = parseHeading(line);
     if (heading) {
       flush();
-      const level = heading[1].length;
-      levels[level] = heading[2];
+      const { level } = heading;
+      levels[level] = heading.title;
       levels.length = level + 1;
       current = { path: levels.filter((text): text is string => !!text), blocks: [] };
       i++;
@@ -100,7 +114,7 @@ function sections(markdown: string): Section[] {
       continue;
     }
     const start = i;
-    while (i < lines.length && lines[i].trim() && !/^(#{1,3})\s/.test(lines[i]) && !/^\s*(```|~~~|\|)/.test(lines[i])) i++;
+    while (i < lines.length && lines[i].trim() && !parseHeading(lines[i]) && !/^\s*(```|~~~|\|)/.test(lines[i])) i++;
     current.blocks.push({ text: lines.slice(start, i).join('\n'), atomic: false });
   }
   flush();
