@@ -11,7 +11,7 @@ import type { Assertion, Fixture, TestCase } from './types.js';
 export const DEFAULT_PATTERN = 'evals/**/*.chat.yaml';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '__cassettes__']);
 
-const assertion = z.record(z.unknown()).refine((value) => Object.keys(value).length === 1, {
+const assertion = z.record(z.string(), z.unknown()).refine((value) => Object.keys(value).length === 1, {
   message: 'an assertion has exactly one key, such as `contains: "$19"`',
 });
 const pageContext = z.object({
@@ -25,8 +25,8 @@ const common = {
   tags: z.array(z.string()).optional(),
   locale: z.string().optional(),
   pageContext: pageContext.optional(),
-  userData: z.record(z.string()).optional(),
-  mocks: z.object({ tools: z.record(toolResult).optional() }).strict().optional(),
+  userData: z.record(z.string(), z.string()).optional(),
+  mocks: z.object({ tools: z.record(z.string(), toolResult).optional() }).strict().optional(),
   repeat: z.number().int().min(1).max(100).optional(),
   passRate: z.number().min(0).max(1).optional(),
 };
