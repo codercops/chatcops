@@ -1,5 +1,11 @@
 # @chatcops/widget
 
+## 1.3.1
+
+### Patch Changes
+
+- cf29eed: Fix the chat freezing while a link with a long URL streams in.
+
 ## 1.3.0
 
 ### Minor Changes
