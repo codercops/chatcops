@@ -1,6 +1,6 @@
 {
   "name": "@chatcops/store-cloudflare",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Cloudflare D1, KV and Durable Objects storage for ChatCops",
   "keywords": [
     "chatcops",
