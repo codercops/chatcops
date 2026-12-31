@@ -150,7 +150,8 @@ The rest of the config:
 
 | Option | Default | What it does |
 |---|---|---|
-| `embedder`, `store`, `manifest` | required | What turns text into vectors, the vector store, and the key-value store that remembers what's indexed |
+| `store`, `manifest` | required | The vector store, and the key-value store that remembers what's indexed |
+| `embedder` | none | What turns text into vectors. Required unless the store has 0 dimensions: [see searching without embeddings](#searching-without-embeddings) |
 | `index` | `'default'` | Names the index, so a new one can be built next to the old |
 | `include`, `exclude` | everything | URL globs: `*` matches within a path segment, `**` across them. Only pages matching an `include` are indexed, and none matching an `exclude` |
 | `selectors` | none | A CSS selector for the content, by URL glob, such as `{ '**/docs/**': 'main article' }`, for pages where automatic extraction picks the wrong part. The first glob that matches wins |
@@ -300,16 +301,17 @@ const reranker = workersAiReranker({ ai: env.AI });
 const knowledge = retrieverKnowledge(vectorRetriever({ store: vectors, embedder, reranker }), { topK: 5 });
 ```
 
-There are two retrievers:
+There are three retrievers:
 
 | Retriever | Searches by | Needs |
 |---|---|---|
 | `vectorRetriever({ store, embedder })` | Meaning: the question is embedded and compared with every chunk | Any vector store |
 | `hybridRetriever({ store, embedder })` | Meaning and exact words, merged by rank (reciprocal rank fusion, `rrfK` 60) | A store with `keywordQuery` |
+| `keywordRetriever({ store })` | Exact words only, with no embedding model | A store with `keywordQuery` |
 
 Hybrid search is the better default when the store supports it. Words catch what meaning misses, such as product names, error codes and part numbers.
 
-Both take `candidates` (how many records each search fetches, default 20) and an optional `reranker`, which reorders the candidates before the top ones are kept. A short follow-up question ("how long does it take?") is searched together with the visitor's previous question, so it finds the right pages.
+All three take `candidates` (how many records each search fetches, default 20) and an optional `reranker`, which reorders the candidates before the top ones are kept. A short follow-up question ("how long does it take?") is searched together with the visitor's previous question, so it finds the right pages.
 
 Use [Cohere](https://docs.cohere.com/reference/rerank) or [Voyage](https://docs.voyageai.com/reference/reranker-api) to improve the ordering of retrieved candidates. `cohereReranker` defaults to `rerank-v5.0-pro`, while `voyageReranker` defaults to `rerank-3`. Both use the same reranker interface, so either can be passed to `hybridRetriever` in the same way:
 
@@ -331,6 +333,28 @@ Each embedder and reranker that calls an API takes `baseUrl`, for a proxy in fro
 [ai]
 binding = "AI"
 ```
+
+### Searching without embeddings
+
+`keywordRetriever` needs no embedding model, so a bot that runs on Claude can answer from your pages with only its Anthropic key. Leave out the `embedder` and give the store 0 dimensions:
+
+```typescript
+import { keywordRetriever, memoryStorage, memoryVectors, retrieverKnowledge } from '@chatcops/core';
+import { ingest } from '@chatcops/ingest';
+
+const vectors = memoryVectors({ dimensions: 0 });
+await ingest({
+  sources: [{ type: 'sitemap', url: 'https://example.com/sitemap.xml' }],
+  store: vectors,
+  manifest: memoryStorage().kv!,
+});
+
+const knowledge = retrieverKnowledge(keywordRetriever({ store: vectors }), { topK: 5 });
+```
+
+It finds a page when the question uses the page's own words, and misses it when the question says the same thing differently or in another language. If you can embed, use `hybridRetriever`. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings, and you can't add them to it later: build a new index.
+
+Only `memoryVectors` can hold an index without embeddings. `keywordRetriever` also searches an index that has them, in any store with `keywordQuery`.
 
 `memoryVectors` keeps the whole index in memory, which suits tests and small sites. It holds at most `maxRecords` chunks (50,000 by default), and an upsert past that fails rather than dropping anything. For a bigger index, or one that survives a restart, use one of the [vector stores](/server/storage/#vector-stores).
 

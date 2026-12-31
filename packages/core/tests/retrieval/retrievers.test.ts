@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   cohereReranker,
   hybridRetriever,
+  keywordRetriever,
   memoryVectors,
   reciprocalRankFusion,
   retrievalQueryText,
@@ -232,6 +233,76 @@ describe('hybridRetriever', () => {
     const store = memoryVectors({ dimensions: 4 });
     const withoutKeywords: VectorStore = { dimensions: 4, upsert: store.upsert, query: store.query, deleteBySource: store.deleteBySource };
     expect(() => hybridRetriever({ store: withoutKeywords, embedder: topicEmbedder() })).toThrow('needs a store with keywordQuery');
+  });
+});
+
+describe('keywordRetriever', () => {
+  /** The same documents with no vectors at all. */
+  async function wordsOnly(): Promise<VectorStore> {
+    const store = memoryVectors({ dimensions: 0 });
+    await store.upsert(
+      DOCS.map((doc) => ({
+        id: doc.id,
+        vector: new Float32Array(0),
+        text: doc.text,
+        source: { id: `https://example.test/${doc.id}`, url: `https://example.test/${doc.id}` },
+        metadata: { locale: doc.locale },
+      }))
+    );
+    return store;
+  }
+
+  it('finds chunks by their words in an index without embeddings, best first, with their source', async () => {
+    const chunks = await keywordRetriever({ store: await wordsOnly() }).retrieve({ text: 'Lisbon team office' });
+    expect(chunks.map((c) => c.id)).toEqual(['office', 'sku']);
+    expect(chunks[0]).toMatchObject({ text: DOCS[2].text, source: { url: 'https://example.test/office' }, metadata: { locale: 'en' } });
+    expect(chunks[0].score).toBeGreaterThan(chunks[1].score);
+  });
+
+  it('works on an index that has embeddings, and never asks for one', async () => {
+    const store = await indexed();
+    const query = vi.spyOn(store, 'query');
+    const chunks = await keywordRetriever({ store }).retrieve({ text: 'Do you sell part XK-4471 for my old model?', topK: 1 });
+    expect(chunks.map((c) => c.id)).toEqual(['sku']);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('passes the filter and keeps topK', async () => {
+    const store = await wordsOnly();
+    const german = await keywordRetriever({ store }).retrieve({ text: 'refunds', filter: { locale: 'de' } });
+    expect(german.map((c) => c.id)).toEqual(['refunds-de']);
+    expect(await keywordRetriever({ store }).retrieve({ text: 'refunds', topK: 1 })).toHaveLength(1);
+  });
+
+  it('hands the candidates to a reranker and keeps its top ones', async () => {
+    const rerank = vi.fn<Reranker['rerank']>(async (_query, chunks) => [...chunks].reverse());
+    const signal = new AbortController().signal;
+    const retriever = keywordRetriever({ store: await wordsOnly(), reranker: { rerank } });
+    const chunks = await retriever.retrieve({ text: 'refunds', topK: 1, signal });
+    expect(rerank).toHaveBeenCalledWith('refunds', expect.any(Array), 1, { signal });
+    expect(rerank.mock.calls[0][1]).toHaveLength(2);
+    expect(chunks).toHaveLength(1);
+  });
+
+  it('searches a short follow-up with the question before it', async () => {
+    const chunks = await keywordRetriever({ store: await wordsOnly() }).retrieve({
+      text: 'And how long?',
+      topK: 1,
+      history: [user('Do you ship to Canada?'), assistant('Yes.')],
+    });
+    expect(chunks[0].id).toBe('shipping');
+  });
+
+  it('needs a store that can search by words', () => {
+    const { keywordQuery: _, ...store } = memoryVectors({ dimensions: 4 });
+    expect(() => keywordRetriever({ store: store as VectorStore })).toThrow('keywordRetriever needs a store with keywordQuery');
+  });
+
+  it('is the only retriever for an index without embeddings', async () => {
+    const store = await wordsOnly();
+    for (const create of [vectorRetriever, hybridRetriever]) {
+      expect(() => create({ store, embedder: topicEmbedder() })).toThrow('This index has no embeddings');
+    }
   });
 });
 

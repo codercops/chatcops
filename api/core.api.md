@@ -453,6 +453,14 @@ export interface KeywordQuery {
     filter?: MetadataFilter;
 }
 
+export declare function keywordRetriever(options: KeywordRetrieverOptions): Retriever;
+
+export interface KeywordRetrieverOptions {
+    store: VectorStore;
+    candidates?: number;
+    reranker?: Reranker;
+}
+
 export interface KnowledgeSource {
     type: string;
     getContext(query: string): Promise<string>;

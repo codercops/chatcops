@@ -31,7 +31,12 @@ export interface IngestConfig {
   /** Per page. Default 30 seconds. */
   timeoutMs?: number;
   chunk?: { targetTokens?: number; overlapTokens?: number };
-  embedder: Embedder;
+  /**
+   * Turns each chunk into a vector. Leave it out to build an index without
+   * embeddings, for `keywordRetriever`: the store then has to have 0
+   * dimensions, such as `memoryVectors({ dimensions: 0 })`.
+   */
+  embedder?: Embedder;
   store: VectorStore;
   /** Remembers what was indexed, so unchanged pages aren't embedded again. */
   manifest: KeyValueStore;
@@ -104,7 +109,7 @@ export interface IngestStats {
   failed: number;
   pruned: number;
   chunks: number;
-  /** Texts sent to the embedder. 0 on a re-run where nothing changed. */
+  /** Texts sent to the embedder. 0 on a re-run where nothing changed, and without an embedder. */
   embedded: number;
   /** Chunks a model wrote context for (`contextualize`). 0 when it is off, in a dry run, and for unchanged pages. */
   contextualized: number;

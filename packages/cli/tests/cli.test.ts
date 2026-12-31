@@ -225,6 +225,28 @@ export default {
     expect(await run(['ingest'], other)).toMatchObject({ code: EXIT.unusable, stderr: expect.stringContaining('Index "default" was built with test:fake@4') });
   });
 
+  it('builds and searches an index without embeddings, with no embedder in the config', async () => {
+    const config = (embedder: string) => `import { memoryStorage, memoryVectors } from '@chatcops/core';
+globalThis.__chatcops_cli_words ??= { ...memoryStorage(), vectors: memoryVectors({ dimensions: 0 }) };
+export default {
+  ${embedder}
+  storage: globalThis.__chatcops_cli_words,
+  ingest: { sources: [{ type: 'urls', urls: ['${site.url}/pricing', '${site.url}/refunds'] }] },
+};
+`;
+    const cwd = project({ shared: 'words', body: config('') });
+    expect((await run(['ingest'], cwd)).stdout).toContain('0 embedded');
+    const found = await run(['search', 'refund policy', '--json'], cwd);
+    expect(found).toMatchObject({ code: EXIT.ok, stderr: '' });
+    expect(JSON.parse(found.stdout).chunks[0].source.url).toBe(`${site.url}/refunds`);
+
+    const embedded = project({ shared: 'words', body: config("embedder: { id: 'test:fake@4', dimensions: 4, embed: async () => [] },") });
+    expect(await run(['search', 'refund policy'], embedded)).toMatchObject({
+      code: EXIT.unusable,
+      stderr: expect.stringContaining("was built without embeddings, but the config's embedder is test:fake@4"),
+    });
+  });
+
   it('searches the index named in ingest.index', async () => {
     const cwd = project({ shared: 'named', index: 'docs' });
     await run(['ingest'], cwd);

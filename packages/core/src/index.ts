@@ -105,6 +105,7 @@ export type {
   RetrieverKnowledgeOptions,
   VectorRetrieverOptions,
   HybridRetrieverOptions,
+  KeywordRetrieverOptions,
 } from './retrieval/index.js';
 export {
   openaiEmbedder,
@@ -120,6 +121,7 @@ export {
   SOURCES_INSTRUCTION,
   vectorRetriever,
   hybridRetriever,
+  keywordRetriever,
   reciprocalRankFusion,
   retrievalQueryText,
   CitationParser,
