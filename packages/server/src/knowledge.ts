@@ -1,4 +1,4 @@
-import { uniqueChunks, type ChatMessage, type KnowledgeSource, type RetrievedChunk } from '@chatcops/core';
+import { uniqueChunks, type ChatMessage, type KnowledgeSource, type RetrievalQuery, type RetrievedChunk } from '@chatcops/core';
 
 /** How much of the conversation retrievers see, for follow-up questions. */
 const HISTORY_FOR_RETRIEVAL = 6;
@@ -14,12 +14,12 @@ export async function knowledgeContext(
   knowledge: KnowledgeSource[],
   text: string,
   history: ChatMessage[],
-  signal?: AbortSignal
+  options: Pick<RetrievalQuery, 'signal' | 'ask'> = {}
 ): Promise<{ context: string; sources: RetrievedChunk[] }> {
   const recent = history.slice(-HISTORY_FOR_RETRIEVAL);
   const results = await Promise.all(
     knowledge.map(async (source) =>
-      source.retrieve ? { chunks: await source.retrieve({ text, history: recent, signal }) } : { text: await source.getContext(text) }
+      source.retrieve ? { chunks: await source.retrieve({ text, history: recent, ...options }) } : { text: await source.getContext(text) }
     )
   );
   return {

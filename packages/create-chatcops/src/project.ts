@@ -79,7 +79,8 @@ ${
   embedder
     ? `// Lets the bot find pages by meaning as well as by words. Run \`npm run index\` after changing it.
 const embedder = ${embedder}({ apiKey: ${key} });`
-    : `// Pages are found by the words in the question. README.md says how to search by meaning too.`
+    : `// Pages are found by their words. When a question uses others, the model suggests better ones.
+// README.md says how to search by meaning too.`
 }
 
 /** @type {import('@chatcops/cli').ChatCopsCliConfig} */
@@ -225,7 +226,7 @@ ${
     : `
 ## Search by meaning too
 
-This bot finds pages by the words in the question, so it can miss a page that says the same in other words. With an OpenAI or Gemini key it can also search by meaning. Add the key to \`.env\` and an embedder to \`chatcops.config.js\`, once in the config itself and once in \`indexFileRetriever\`, then run \`npm run index\`. See [Embedders](https://chat.codercops.com/core/knowledge-base/).
+This bot finds pages by their words. When a question uses other words, or another language, the model first suggests better ones, which takes about a second. With an OpenAI or Gemini key the bot can also search by meaning, without that wait. Add the key to \`.env\` and an embedder to \`chatcops.config.js\`, once in the config itself and once in \`indexFileRetriever\`, then run \`npm run index\`. See [Embedders](https://chat.codercops.com/core/knowledge-base/).
 `
 }
 ## Put it on your site

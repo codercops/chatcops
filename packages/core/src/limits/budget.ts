@@ -53,6 +53,10 @@ export interface BudgetGuard {
    * when one is used up. Resolves the most tokens left in any token budget,
    * so the caller can cap the reply length.
    *
+   * `step` counts a reply's requests from 1, and the first one counts the
+   * reply. 0 is a request made before the reply, such as for search words: it
+   * isn't counted as a reply, but it's refused when none are left.
+   *
    * With an `estimate` of what the request will use, that much is charged
    * right away, so requests still running count, and so does one that never
    * gets to report its usage. Call `settle` with the real usage however the
@@ -176,6 +180,9 @@ export function createBudgetGuard(
           // Counted when the reply starts, atomically, so a burst can't all pass.
           const { value } = await counters.increment(`${key}:messages`, 1, ttlMs);
           if (value > limit.messages) throw new BudgetExceededError(scope);
+        }
+        if (limit.messages !== undefined && step === 0 && (await used(`${key}:messages`)) >= limit.messages) {
+          throw new BudgetExceededError(scope);
         }
         if (limit.tokens !== undefined) {
           const left = limit.tokens - (await used(`${key}:tokens`));

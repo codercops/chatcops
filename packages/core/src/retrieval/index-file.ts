@@ -1,6 +1,7 @@
 import { memoryVectors } from '../storage/memory-vectors.js';
 import type { MetadataValue, VectorRecord, VectorSource } from '../storage/types.js';
-import { hybridRetriever, keywordRetriever } from './retrievers.js';
+import { hybridRetriever, keywordRetrieverFor } from './retrievers.js';
+import { siteHint } from './search-words.js';
 import type { Embedder, Reranker, Retriever } from './types.js';
 
 /** The format this version writes, and the only one it reads. */
@@ -48,6 +49,12 @@ export interface IndexFileRetrieverOptions {
    * Default: never.
    */
   refreshMs?: number;
+  /**
+   * For an index without embeddings: let the bot's model write better search
+   * words when no page has most of the question's. Default true. See
+   * `KeywordRetrieverOptions`.
+   */
+  askModel?: boolean;
   /** Records fetched before reranking. Default 20, and never fewer than `topK`. */
   candidates?: number;
   /** Optional: reorders the candidates before the top ones are kept. */
@@ -125,7 +132,7 @@ export function indexFileRetriever(options: IndexFileRetrieverOptions): Retrieve
   return { retrieve: async (query) => (await ready()).retrieve(query) };
 }
 
-async function fromFile(file: IndexFile, { embedder, candidates, reranker }: IndexFileRetrieverOptions): Promise<Retriever> {
+async function fromFile(file: IndexFile, { embedder, candidates, reranker, askModel }: IndexFileRetrieverOptions): Promise<Retriever> {
   if (file.embedder === null && embedder) {
     throw new Error(`The index file has no embeddings, so ${embedder.id} can't search it. Leave out the embedder, or build the index with it.`);
   }
@@ -134,7 +141,7 @@ async function fromFile(file: IndexFile, { embedder, candidates, reranker }: Ind
   }
   const store = memoryVectors({ dimensions: file.dimensions, maxRecords: Math.max(1, file.chunks.length) });
   await store.upsert(file.chunks.map(({ vector, ...chunk }) => ({ ...chunk, vector: vector === undefined ? new Float32Array(0) : decodeVector(vector) })));
-  return embedder ? hybridRetriever({ store, embedder, candidates, reranker }) : keywordRetriever({ store, candidates, reranker });
+  return embedder ? hybridRetriever({ store, embedder, candidates, reranker }) : keywordRetrieverFor({ store, candidates, reranker, askModel }, siteHint(file.chunks));
 }
 
 /** The file's contents, checked, so a wrong or damaged file says so instead of failing on a question. */

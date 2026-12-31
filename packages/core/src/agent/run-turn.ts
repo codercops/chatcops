@@ -65,6 +65,11 @@ export interface RunTurnOptions {
    */
   budget?: { guard: BudgetGuard; context: BudgetContext };
   /**
+   * What this reply used before its first request here, for example to find
+   * its sources. Counted in its usage. `budget` isn't charged for it again.
+   */
+  usedBefore?: TokenUsage;
+  /**
    * Saves the reply. Called after each tool round with `final: false`, and
    * once at the end with `final: true` and the reply's final status.
    */
@@ -179,6 +184,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
   const maxSteps = Math.max(1, options.maxSteps ?? DEFAULT_MAX_STEPS);
   const toolSignal = signal ?? new AbortController().signal;
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  if (options.usedBefore) addUsage(usage, options.usedBefore);
   const message: ChatMessage = {
     id: options.messageId ?? crypto.randomUUID(),
     role: 'assistant',

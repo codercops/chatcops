@@ -130,7 +130,7 @@ change ingest.sources in ${join(folder, 'chatcops.config.js')}, then: ${cd}npm r
   if (index.problems.length) io.stdout.write(`These didn't work, and the bot runs without them:\n${list(index.problems)}`);
   if (!PROVIDERS[provider].embedder) {
     io.stdout.write(
-      `The bot finds pages by the words in a question. With an OpenAI or Gemini key it can search by meaning too: see ${join(folder, 'README.md')}.\n`
+      `The bot finds pages by their words, and the model helps when a question uses others. To search by meaning too, see ${join(folder, 'README.md')}.\n`
     );
   }
 
