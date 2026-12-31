@@ -93,7 +93,35 @@ describe('indexFileRetriever', () => {
     expect(await ids(retriever.retrieve({ text: 'refunds' }))).toEqual(['refunds']);
   });
 
+  it("doesn't wait for another question's read that never ends", async () => {
+    vi.useFakeTimers();
+    const read = vi.fn(async (): Promise<object> => plain).mockReturnValueOnce(new Promise(() => {}));
+    const retriever = indexFileRetriever({ read });
+    retriever.retrieve({ text: 'refunds' }).catch(() => {});
+    const second = ids(retriever.retrieve({ text: 'refunds' }));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await second).toEqual(['refunds']);
+    expect(await ids(retriever.retrieve({ text: 'refunds' }))).toEqual(['refunds']);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   describe('refreshMs', () => {
+    it('refreshes again after a refresh that never ended', async () => {
+      vi.useFakeTimers();
+      const read = vi
+        .fn(async (): Promise<object> => newer)
+        .mockResolvedValueOnce(plain)
+        .mockReturnValueOnce(new Promise(() => {}));
+      const retriever = indexFileRetriever({ read, refreshMs: 1000 });
+      await retriever.retrieve({ text: 'refunds' });
+      vi.setSystemTime(Date.now() + 1000);
+      retriever.retrieve({ text: 'refunds' }).catch(() => {});
+      expect(await ids(retriever.retrieve({ text: 'refunds' }))).toEqual(['refunds']);
+      vi.setSystemTime(Date.now() + 15_000);
+      expect(await ids(retriever.retrieve({ text: 'refunds' }))).toEqual(['returns']);
+      expect(read).toHaveBeenCalledTimes(3);
+    });
+
     const newer = toIndexFile([record('returns', 'Refunds are now called returns')]);
 
     it('reads the file again once it is old enough', async () => {
