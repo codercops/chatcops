@@ -1,7 +1,6 @@
 {
   "name": "create-chatcops",
   "version": "0.0.1",
-  "private": true,
   "description": "Set up an AI chat that answers from your own site, from one command and one API key",
   "keywords": [
     "chatcops",
