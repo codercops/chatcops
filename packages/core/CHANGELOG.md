@@ -1,5 +1,15 @@
 # @chatcops/core
 
+## 1.5.0
+
+### Minor Changes
+
+- a6ac0c6: Bots without an embedder find pages for questions asked in other words or another language. When no page has most of the question's words, `keywordRetriever` and `indexFileRetriever` ask the bot's model for the words the right page might use, and search with those too. It's one short request, charged to your budgets, and `askModel: false` turns it off. Your own retrievers can ask the model the same way with `query.ask`.
+
+### Patch Changes
+
+- 8f462fa: The storage conformance suite in `@chatcops/core/testing` no longer fails on a slow database when a value expires before it's read back.
+
 ## 1.4.0
 
 ### Minor Changes
