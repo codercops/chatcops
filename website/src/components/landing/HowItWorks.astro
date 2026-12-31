@@ -39,12 +39,13 @@
           2
         </div>
         <h3 class="mb-2 text-base font-semibold text-text">Configure Your Server</h3>
-        <p class="mb-4 text-sm leading-relaxed text-text-secondary">Set up a server endpoint with your AI provider of choice. Express, Vercel, or Cloudflare.</p>
+        <p class="mb-4 text-sm leading-relaxed text-text-secondary">Run the server with your own API key, on Express, Next.js, Vercel or Cloudflare Workers.</p>
         <div class="rounded-xl bg-bg-surface border border-border p-3 font-mono text-xs leading-[1.8]">
           <span class="text-[#c084fc]">import</span> {'{ chatcopsMiddleware }'}<br />
           &nbsp;&nbsp;<span class="text-[#c084fc]">from</span> <span class="text-[#6ee7b7]">'@chatcops/server'</span>;<br /><br />
-          app.<span class="text-[#67e8f9]">post</span>(<span class="text-[#6ee7b7]">'/chat'</span>, <span class="text-[#67e8f9]">chatcopsMiddleware</span>({'{'}<br />
-          &nbsp;&nbsp;<span class="text-[#fbbf24]">provider</span>: {'{ type:'} <span class="text-[#6ee7b7]">'claude'</span> {'}'},<br />
+          app.<span class="text-[#67e8f9]">use</span>(<span class="text-[#6ee7b7]">'/chat'</span>, <span class="text-[#67e8f9]">chatcopsMiddleware</span>({'{'}<br />
+          &nbsp;&nbsp;<span class="text-[#fbbf24]">provider</span>: {'{ type:'} <span class="text-[#6ee7b7]">'claude'</span>, apiKey {'}'},<br />
+          &nbsp;&nbsp;<span class="text-[#fbbf24]">sessionSecrets</span>: [secret],<br />
           {'}'}));
         </div>
       </div>
@@ -54,8 +55,8 @@
         <div class="mb-5 flex h-9 w-9 items-center justify-center rounded-full bg-primary-glow text-sm font-bold text-primary-light ring-1 ring-primary/20">
           3
         </div>
-        <h3 class="mb-2 text-base font-semibold text-text">Chat with Customers</h3>
-        <p class="mb-4 text-sm leading-relaxed text-text-secondary">Your AI assistant is live. Capture leads, answer questions, and delight users.</p>
+        <h3 class="mb-2 text-base font-semibold text-text">Answer from your pages</h3>
+        <p class="mb-4 text-sm leading-relaxed text-text-secondary">Index your site, and visitors get answers that link to the page they came from.</p>
         <div class="flex items-center justify-center h-24">
           <svg width="56" height="56" viewBox="0 0 48 48" fill="none" class="text-primary-light">
             <circle cx="24" cy="24" r="23" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.2"/>
