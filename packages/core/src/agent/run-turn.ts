@@ -198,6 +198,19 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     .filter(Boolean)
     .join('\n\n');
   const citedPages = new Set<string>();
+  // The model cites passages, and readers see a list of pages. Pages are
+  // numbered in the order they're first cited, which is the order `cite()`
+  // sends them in, so `[2]` is the second page in the list.
+  const pageNumbers = new Map<string, number>();
+  const pageNumber = (index: number): number => {
+    const page = sources[index].source.id;
+    const number = pageNumbers.get(page) ?? pageNumbers.size + 1;
+    pageNumbers.set(page, number);
+    return number;
+  };
+  // What the model wrote, for the next step: its `<sources>` block still has
+  // the passages' numbers.
+  const asWritten = new Map<MessagePart, MessagePart>();
 
   /** `source` parts for newly cited chunks, at most one per page. */
   function* cite(indexes: number[]): Generator<WirePart> {
@@ -308,7 +321,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     let textId: string | null = null;
     let finish: Extract<ProviderEvent, { type: 'finish' }> | undefined;
     const calls: Extract<ProviderEvent, { type: 'tool-call' }>[] = [];
-    const parser = sources.length && !nativeCitations ? new CitationParser(sources.length) : null;
+    const parser = sources.length && !nativeCitations ? new CitationParser(sources.length, pageNumber) : null;
     const cited: number[] = [];
 
     const budget = yield* checkBudget(stepNumber);
@@ -321,7 +334,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
       signal?.throwIfAborted();
       sent = true;
       for await (const event of step({
-        messages: [...options.messages, message],
+        messages: [...options.messages, asWritten.size ? { ...message, parts: parts.map((part) => asWritten.get(part) ?? part) } : message],
         systemPrompt: options.systemPrompt,
         ...(systemContext ? { systemContext } : {}),
         ...(tools.definitions.length ? { tools: tools.definitions } : {}),
@@ -383,7 +396,8 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
 
     for (const part of finish.parts) {
       // Stored text gets the same cleanup as the streamed text.
-      const stored = parser && part.type === 'text' ? { ...part, text: parseCitations(part.text, sources.length).text } : part;
+      const stored = parser && part.type === 'text' ? { ...part, text: parseCitations(part.text, sources.length, pageNumber).text } : part;
+      if (stored !== part) asWritten.set(stored, part);
       const wire = add(stored);
       if (wire) yield wire;
     }
@@ -456,7 +470,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     const queued: WirePart[] = [];
     let textId: string | null = null;
     let text: { type: 'text'; text: string } | null = null;
-    const parser = sources.length ? new CitationParser(sources.length) : null;
+    const parser = sources.length ? new CitationParser(sources.length, pageNumber) : null;
     const cited: number[] = [];
 
     const toolExecutor: ProviderToolExecutor = async (call) => {

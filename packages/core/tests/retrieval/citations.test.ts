@@ -77,3 +77,32 @@ describe('sourcePart', () => {
     expect(long).not.toHaveProperty('title');
   });
 });
+
+describe('CitationParser with its own numbers', () => {
+  // Passages 1 and 2 are on one page, 3 is on another.
+  const numberFor = (index: number) => (index < 2 ? 1 : 2);
+
+  it('rewrites markers, and drops one that repeats the marker before it', () => {
+    expect(parseCitations('A [1][2]. B [3][1]. C [2] [1].', 3, numberFor)).toEqual({
+      text: 'A [1]. B [2][1]. C [1] [1].',
+      cited: [0, 1, 2],
+    });
+  });
+
+  it('gives the same text however the reply is split', () => {
+    const text = 'One [1][2][3], [9][2] and [x] [3][3].';
+    const whole = parseCitations(text, 3, numberFor);
+    for (let size = 1; size < text.length; size += 1) {
+      const parser = new CitationParser(3, numberFor);
+      let out = '';
+      const cited: number[] = [];
+      for (let i = 0; i < text.length; i += size) {
+        const read = parser.push(text.slice(i, i + size));
+        out += read.text;
+        cited.push(...read.cited);
+      }
+      const rest = parser.flush();
+      expect({ text: out + rest.text, cited: [...cited, ...rest.cited] }).toEqual(whole);
+    }
+  });
+});
