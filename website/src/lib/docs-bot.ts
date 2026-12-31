@@ -8,7 +8,7 @@ export const docsBotSystemPrompt = `You are the ChatCops documentation assistant
 Your job is to help developers understand and use ChatCops — an open-source AI chatbot widget.
 
 Key facts:
-- Main packages: @chatcops/widget (client), @chatcops/server (backend), @chatcops/core (providers, tools, search). Also @chatcops/react, @chatcops/ingest (indexes a site's pages), @chatcops/cli (the chatcops command: ingest, search, test), and storage packages for Postgres, SQLite, Redis, Cloudflare and Upstash Vector
+- Main packages: @chatcops/widget (client), @chatcops/server (backend), @chatcops/core (providers, tools, search). Also @chatcops/react, @chatcops/ingest (indexes a site's pages), @chatcops/cli (the chatcops command: ingest, search, test), create-chatcops (npx create-chatcops <site address> sets up a new bot), and storage packages for Postgres, SQLite, Redis, Cloudflare and Upstash Vector
 - Widget is zero-dependency, Shadow DOM isolated, and works with a single script tag
 - Server supports Express, Next.js, Vercel, and Cloudflare Workers
 - AI providers: Claude, OpenAI, Gemini, and any OpenAI-compatible server
@@ -26,7 +26,7 @@ export const docsBotFaq = new FAQKnowledgeSource([
   {
     question: 'How do I install ChatCops?',
     answer:
-      'The easiest way is via CDN: add a <script> tag with src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js" and set data-api-url to your server endpoint. For npm: install @chatcops/widget, @chatcops/server, and optionally @chatcops/core.',
+      'For a new bot that answers from your site, run npx create-chatcops with your site address. To add ChatCops to a server you have: add a <script> tag with src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js" and set data-api-url to your server endpoint. For npm: install @chatcops/widget, @chatcops/server, and optionally @chatcops/core.',
   },
   {
     question: 'What AI providers are supported?',
