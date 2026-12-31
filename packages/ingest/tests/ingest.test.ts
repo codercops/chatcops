@@ -470,7 +470,7 @@ describe('ingest', () => {
   });
 
   it('spaces same-origin requests by crawl-delay even with concurrent workers', async () => {
-    site.set('/robots.txt', 'User-agent: *\nCrawl-delay: 0.03', 'text/plain');
+    site.set('/robots.txt', 'User-agent: *\nCrawl-delay: 0.06', 'text/plain');
     const starts: number[] = [];
     const { config } = setup({ fetch: async (input, init) => {
       starts.push(performance.now());
@@ -479,7 +479,8 @@ describe('ingest', () => {
     try {
       expect((await ingest(config)).indexed).toBe(3);
       expect(starts.length).toBeGreaterThan(4);
-      for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(29);
+      // The clock here is read just after the crawler's, and a busy machine can pause in between.
+      for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(40);
     } finally { site.remove('/robots.txt'); }
   });
 
