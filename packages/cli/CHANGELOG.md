@@ -1,5 +1,15 @@
 # @chatcops/cli
 
+## 0.5.1
+
+### Patch Changes
+
+- e83cfc9: The README says to run `npx @chatcops/cli`, which works without installing anything first. `npx chatcops` only works in a project that has `@chatcops/cli` installed.
+- Updated dependencies [34870c4]
+- Updated dependencies [543ced1]
+  - @chatcops/core@1.4.0
+  - @chatcops/server@1.3.1
+
 ## 0.5.0
 
 ### Minor Changes
