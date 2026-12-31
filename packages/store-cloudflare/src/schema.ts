@@ -47,13 +47,16 @@ export async function initializeSchema(db: D1Database): Promise<void> {
   }
 }
 
-const initializingDatabases = new WeakMap<D1Database, Promise<void>>();
+const readyDatabases = new WeakSet<D1Database>();
 
+/**
+ * Creates the tables on first use. Requests that arrive before that's done
+ * each do it, which is safe to repeat. Sharing one promise isn't: a Worker
+ * stops a request's work when the request ends, and the others would wait for
+ * it forever. A failure isn't kept either, so the next request tries again.
+ */
 export async function ensureSchema(db: D1Database): Promise<void> {
-  let promise = initializingDatabases.get(db);
-  if (!promise) {
-    promise = initializeSchema(db);
-    initializingDatabases.set(db, promise);
-  }
-  return promise;
+  if (readyDatabases.has(db)) return;
+  await initializeSchema(db);
+  readyDatabases.add(db);
 }

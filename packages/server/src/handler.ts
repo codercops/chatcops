@@ -7,6 +7,7 @@ import {
   checkAnswered,
   BufferedEventSink,
   statsFromSink,
+  type AIProvider,
   type AnalyticsStats,
   createBudgetGuard,
   withDefaultBudgets,
@@ -48,16 +49,33 @@ export function createChatHandler(config: ChatCopsServerConfig) {
   rejectRemovedOptions(config);
   const log = config.logger ?? consoleLogger();
 
-  const providerPromise = isAIProvider(config.provider)
-    ? Promise.resolve(config.provider)
-    : createProvider({ logger: log, ...config.provider });
-  // A failed setup (unknown provider type, SDK that throws on a missing key)
-  // is logged once here and reported to visitors per request below. Without
-  // this handler it would be an unhandled rejection and stop the process.
-  // Only the message is logged: SDK errors can carry the config or headers.
-  providerPromise.catch((err) => {
-    log.error('provider_setup_failed', `Provider setup failed: ${err instanceof Error ? err.message : String(err)}`);
-  });
+  // The provider, once its setup has worked. Until then every request does the
+  // setup itself instead of waiting for a promise another one started: on
+  // Workers, work stops when the request that started it ends, so after a CORS
+  // preflight as the first request, everyone else would wait forever. A setup
+  // that failed is tried again by the next request.
+  let provider: AIProvider | undefined;
+  let loggedSetupError: string | undefined;
+  const getProvider = async (): Promise<AIProvider> => {
+    if (provider) return provider;
+    const { provider: configured } = config;
+    try {
+      const created = isAIProvider(configured) ? configured : await createProvider({ logger: log, ...configured });
+      provider ??= created;
+      return provider;
+    } catch (err) {
+      // Logged once per problem, and reported to visitors per request below.
+      // Only the message: SDK errors can carry the config or headers.
+      const problem = err instanceof Error ? err.message : String(err);
+      if (problem !== loggedSetupError) log.error('provider_setup_failed', `Provider setup failed: ${problem}`);
+      loggedSetupError = problem;
+      throw err;
+    }
+  };
+  // Tried at startup, so a mistake in the config shows in the log before the
+  // first visitor does. Not on Workers, where the handler is often created
+  // during a request that ends before this is done.
+  if (!onWorkers()) getProvider().catch(() => {});
   if (!config.storage && onServerless() && !warnedMemoryStorage) {
     warnedMemoryStorage = true;
     log.warn(
@@ -183,11 +201,10 @@ export function createChatHandler(config: ChatCopsServerConfig) {
       }
     }
 
-    let provider: Awaited<typeof providerPromise>;
+    let provider: AIProvider;
     try {
-      provider = await providerPromise;
+      provider = await getProvider();
     } catch {
-      // Already logged where the provider was created.
       return refuse('provider_unavailable', {}, { error: 'provider_error' });
     }
 
@@ -202,7 +219,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
   }
 
   async function* replyParts(
-    provider: Awaited<typeof providerPromise>,
+    provider: AIProvider,
     req: ValidatedChatRequest,
     signal: AbortSignal | undefined,
     clientIp: string | undefined,
@@ -258,7 +275,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
   }
 
   async function* reply(
-    provider: Awaited<typeof providerPromise>,
+    provider: AIProvider,
     req: ValidatedChatRequest,
     signal: AbortSignal | undefined,
     pendingWebhooks: Set<Promise<void>>,
@@ -621,6 +638,10 @@ export function describeBudgets(budgets: Budgets, defaulted: BudgetScope[] = [])
 function onServerless(): boolean {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
   if (env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY || env.K_SERVICE) return true;
+  return onWorkers();
+}
+
+function onWorkers(): boolean {
   return (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent === 'Cloudflare-Workers';
 }
 

@@ -64,6 +64,8 @@
   "devDependencies": {
     "@types/express": "^5.0.0",
     "ai": "7.0.122",
+    "esbuild": "^0.28.1",
+    "miniflare": "^4",
     "typescript": "^5.7.0",
     "vitest": "^4.1.11"
   },
