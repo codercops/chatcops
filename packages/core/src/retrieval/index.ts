@@ -8,6 +8,13 @@ export {
   type HybridRetrieverOptions,
   type KeywordRetrieverOptions,
 } from './retrievers.js';
+export {
+  indexFileRetriever,
+  toIndexFile,
+  type IndexFile,
+  type IndexFileChunk,
+  type IndexFileRetrieverOptions,
+} from './index-file.js';
 export { retrievalQueryText } from './query.js';
 export {
   CitationParser,

@@ -5,6 +5,11 @@ Made by `node scripts/api-snapshot.mjs` from the built types. Don't edit it by h
 ## `@chatcops/ingest`
 
 ```ts
+export declare function buildIndexFile(config: IndexFileConfig): Promise<{
+    file: IndexFile;
+    stats: IngestStats;
+}>;
+
 export interface Chunk {
     index: number;
     text: string;
@@ -61,6 +66,8 @@ export declare function extractHtml(html: string, url: string, selector?: string
 export declare function extractMarkdown(source: string, url: string): ExtractedDoc;
 
 export declare function globToRegExp(glob: string): RegExp;
+
+export type IndexFileConfig = Omit<IngestConfig, 'store' | 'manifest' | 'index' | 'force' | 'prune'>;
 
 export declare function ingest(config: IngestConfig): Promise<IngestStats>;
 
