@@ -3,15 +3,15 @@
 The `chatcops` command: build a knowledge index from your site, search it to check what your bot will find, and test your bot against conversations it has to get right.
 
 ```bash
-npx chatcops ingest --source https://example.com/sitemap.xml
-npx chatcops search "how much is the Team plan?"
+npx @chatcops/cli ingest --source https://example.com/sitemap.xml
+npx @chatcops/cli search "how much is the Team plan?"
 ```
 
 For a small site, the index can be one file, with no config and no API key:
 
 ```bash
-npx chatcops ingest --crawl https://example.com --out chatcops-index.json
-npx chatcops search "how much is the Team plan?" --file chatcops-index.json
+npx @chatcops/cli ingest --crawl https://example.com --out chatcops-index.json
+npx @chatcops/cli search "how much is the Team plan?" --file chatcops-index.json
 ```
 
 Otherwise both read `chatcops.config.ts` (or `.mts`, `.js`, `.mjs`) in the current folder:

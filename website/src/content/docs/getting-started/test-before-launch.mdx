@@ -78,7 +78,7 @@ Each item under `expect` is an assertion with a single key:
 Run the test suite against your real provider:
 
 ```bash
-npx chatcops test
+npx @chatcops/cli test
 ```
 
 The command streams each turn, checks your assertions, and outputs a summary:
@@ -129,7 +129,7 @@ For `judge` assertions, choose off-topic questions that are clearly harmless (li
 Running live tests against external model APIs consumes tokens, incurs costs, and requires network access. To run your tests in CI deterministically and for free, record the API responses once:
 
 ```bash
-npx chatcops test --record
+npx @chatcops/cli test --record
 ```
 
 `--record` intercepts all outgoing HTTP calls (including model completions, embeddings, tool requests, and judge evaluations) and saves them into a cassette file alongside your eval:
@@ -146,7 +146,7 @@ evals/
 Run the suite with `--replay`:
 
 ```bash
-npx chatcops test --replay
+npx @chatcops/cli test --replay
 ```
 
 Instead of sending requests over the Internet, `--replay` matches each call by its HTTP method, URL, and request body within the test, returning the recorded response immediately.
@@ -161,7 +161,7 @@ Replays offer two critical benefits:
     A call changed since it was recorded (POST https://api.anthropic.com/v1/messages, at system[0].text). Run chatcops test --record to record it again.
 ```
 
-Commit `evals/__cassettes__/` to Git alongside your YAML eval files. Whenever you intentionally change your prompt or configuration, re-record with `npx chatcops test --record` and commit the updated cassette.
+Commit `evals/__cassettes__/` to Git alongside your YAML eval files. Whenever you intentionally change your prompt or configuration, re-record with `npx @chatcops/cli test --record` and commit the updated cassette.
 
 Sensitive values like `Authorization` headers, Bearer tokens, and `?key=` query parameters are never stored in cassettes, keeping your secrets safe.
 
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx chatcops test
+      - run: npx @chatcops/cli test
 ```
 
 Because `CI=true` triggers `--replay`, the entire test suite executes in milliseconds on every pull request. If a PR modifies the system prompt without updating the cassettes, CI fails, prompting the author to verify the change locally with `--record`.
