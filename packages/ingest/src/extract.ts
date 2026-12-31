@@ -65,6 +65,8 @@ export function extractHtml(html: string, url: string, selector?: string): Extra
 
   for (const element of [...document.querySelectorAll(INVISIBLE)]) element.remove();
   removeComments(document);
+  removeHeadingLinks(document as unknown as Document);
+  keepCodeLines(document as unknown as Document);
 
   let contentHtml: string | undefined;
   let title = pageTitle;
@@ -104,13 +106,13 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
   const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(body);
   if (front) {
     for (const line of front[1].split(/\r?\n/)) {
-      const field = /^(\w+):\s*(.*)$/.exec(line);
+      const field = /^(\w+):(.*)$/.exec(line);
       if (field) frontMatter[field[1]] = field[2].trim().replace(/^(['"])(.*)\1$/, '$2');
     }
     body = body.slice(front[0].length);
   }
   body = withoutMdx(body);
-  const heading = /^#\s+(.+)$/m.exec(body)?.[1]?.trim();
+  const heading = /^#[^\S\r\n](.*\S)/m.exec(body)?.[1]?.trim();
   const title = frontMatter.title || heading;
   return {
     url,
@@ -121,8 +123,28 @@ export function extractMarkdown(source: string, url: string): ExtractedDoc {
   };
 }
 
-// An inline code span (matched first, so it's kept) or an MDX component tag.
-const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z][\w.]*[^>]*>/g;
+// An inline code span (matched first, so it's kept) or the start of an MDX component tag.
+const CODE_SPAN_OR_TAG = /(?<![`\\])(`+)(?!`).*?(?<!`)\1(?!`)|<\/?[A-Z]/g;
+
+/** A line without its component tags. Each tag runs to the next `>`. */
+function withoutTags(line: string): string {
+  const pattern = new RegExp(CODE_SPAN_OR_TAG);
+  let out = '';
+  let from = 0;
+  let match = pattern.exec(line);
+  while (match) {
+    if (!match[0].startsWith('`')) {
+      const close = line.indexOf('>', pattern.lastIndex);
+      // Nothing after this point can be a whole tag.
+      if (close === -1) break;
+      out += line.slice(from, match.index);
+      from = close + 1;
+      pattern.lastIndex = from;
+    }
+    match = pattern.exec(line);
+  }
+  return out + line.slice(from);
+}
 
 /** MDX syntax that isn't content, outside code fences and inline code. */
 function withoutMdx(markdown: string): string {
@@ -136,7 +158,7 @@ function withoutMdx(markdown: string): string {
       continue;
     }
     if (/^\s*(import|export)\s/.test(line)) continue;
-    out.push(line.replace(CODE_SPAN_OR_TAG, (m) => (m.startsWith('`') ? m : '')));
+    out.push(withoutTags(line));
   }
   return out.join('\n');
 }
@@ -150,10 +172,57 @@ function removeComments(document: { createTreeWalker?: unknown; querySelectorAll
   }
 }
 
+/**
+ * Docs sites put a link to a heading in it or next to it, with text such as
+ * "#" or "Section titled Pricing". That would end up in the heading. A link
+ * that is the whole heading stays.
+ */
+function removeHeadingLinks(document: Document): void {
+  for (const heading of [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]) {
+    for (const link of [...heading.querySelectorAll('a[href^="#"]')]) {
+      const rest = (heading.textContent ?? '').replace(link.textContent ?? '', '');
+      if (/[\p{L}\p{N}]/u.test(rest)) link.remove();
+    }
+    if (!heading.id) continue;
+    for (const next of [heading.previousElementSibling, heading.nextElementSibling]) {
+      if (next?.localName === 'a' && [`#${heading.id}`, `#${encodeURIComponent(heading.id)}`].includes(next.getAttribute('href') ?? '')) next.remove();
+    }
+  }
+}
+
+const CODE_LINE = new Set(['div', 'p', 'li', 'tr']);
+
+/**
+ * Highlighters such as Expressive Code (Starlight) and Prism (Docusaurus) put
+ * each line of a code block in its own element, with no line break between
+ * them. As plain text the lines would run together, so the breaks are added.
+ */
+function keepCodeLines(document: Document): void {
+  for (const pre of [...document.querySelectorAll('pre')]) {
+    if (!pre.querySelector('div, p, li, tr, br')) continue;
+    let text = '';
+    const endLine = () => {
+      if (text && !text.endsWith('\n')) text += '\n';
+    };
+    const read = (node: Node) => {
+      if (node.nodeType === 3) text += node.textContent ?? '';
+      if (node.nodeType !== 1) return;
+      const name = (node as Element).localName;
+      if (name === 'br') text += '\n';
+      const line = CODE_LINE.has(name);
+      if (line) endLine();
+      for (const child of [...node.childNodes]) read(child);
+      if (line) endLine();
+    };
+    read(pre);
+    (pre.querySelector('code') ?? pre).textContent = text;
+  }
+}
+
 /** At most one blank line in a row, no trailing spaces. */
 function tidy(markdown: string): string {
   return markdown
-    .replace(/[ \t]+$/gm, '')
+    .replace(/(?<![ \t])[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

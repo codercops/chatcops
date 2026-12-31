@@ -1,6 +1,6 @@
 {
   "name": "@chatcops/core",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Core AI provider abstraction, tools, and knowledge base for ChatCops",
   "keywords": [
     "chatcops",
@@ -61,7 +61,7 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@google/genai": "^3.12.0",
     "openai": "^7.82.1",
-    "zod": "^3.24.0"
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "vitest": ">=3.2.0"

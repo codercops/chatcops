@@ -264,7 +264,7 @@ export function toSource(value: string, baseUrl: string | undefined, cwd: string
     return { type: 'crawl', url: value.slice('crawl:'.length) };
   }
   if (/^https?:\/\//i.test(value)) {
-    return /\.xml(\.gz)?(\?.*)?$/i.test(value) ? { type: 'sitemap', url: value } : { type: 'urls', urls: [value] };
+    return /\.xml(\.gz)?(\?|$)/i.test(value) ? { type: 'sitemap', url: value } : { type: 'urls', urls: [value] };
   }
   if (!baseUrl) throw new ConfigError(`--source ${value} is a folder, so it needs --base-url (where those pages are published).`);
   return { type: 'directory', path: resolve(cwd, value), baseUrl };

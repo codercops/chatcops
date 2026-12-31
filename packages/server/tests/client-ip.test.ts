@@ -2,7 +2,7 @@ import { scriptedProvider, textStep } from '@chatcops/core/testing/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatcopsCloudflareHandler } from '../src/adapters/cloudflare.js';
 import { chatcopsVercelHandler } from '../src/adapters/vercel.js';
-import { cleanIp, cloudflareClientIp, expressClientIp, fetchClientIp, resetClientIpWarnings } from '../src/client-ip.js';
+import { cleanIp, cloudflareClientIp, expressClientIp, fetchClientIp, ipBucket, resetClientIpWarnings } from '../src/client-ip.js';
 
 const request = (headers: Record<string, string> = {}) =>
   new Request('https://example.com/api/chat', {
@@ -26,6 +26,26 @@ describe('cleanIp', () => {
     expect(cleanIp('1.2.3.4:budget:g')).toBeUndefined();
     expect(cleanIp('')).toBeUndefined();
     expect(cleanIp(null)).toBeUndefined();
+  });
+});
+
+describe('ipBucket', () => {
+  it('keeps an IPv4 address, however it is written', () => {
+    expect(ipBucket('203.0.113.7')).toBe('203.0.113.7');
+    expect(ipBucket('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(ipBucket('::FFFF:cb00:7107')).toBe('203.0.113.7');
+    expect(ipBucket('0:0:0:0:0:ffff:203.0.113.7')).toBe('203.0.113.7');
+  });
+
+  it('puts the addresses of one IPv6 /64 in the same bucket', () => {
+    const bucket = '2001:db8:0:1::/64';
+    for (const ip of ['2001:db8:0:1::1', '2001:0DB8:0000:0001:aaaa:bbbb:cccc:dddd', '2001:db8:0:1:0:0:0:2']) expect(ipBucket(ip)).toBe(bucket);
+    expect(ipBucket('2001:db8:0:2::1')).toBe('2001:db8:0:2::/64');
+    expect(ipBucket('::1')).toBe('0:0:0:0::/64');
+  });
+
+  it("leaves something that isn't an address alone", () => {
+    expect(ipBucket('1:2')).toBe('1:2');
   });
 });
 

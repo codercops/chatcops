@@ -333,7 +333,7 @@ const config: Partial<ChatCopsServerConfig> = {
 };
 ```
 
-Tokens count input and output at face value, and every request sends the conversation so far, so a long conversation uses up a token budget faster than its length suggests. Budgets are checked before each model request and charged after it, so a reply can go over by one request, and each request asks for no more output than is left. A used-up budget ends the reply with an error instead of calling the model, and the server logs which one.
+Tokens count input and output at face value, and every request sends the conversation so far, so a long conversation uses up a token budget faster than its length suggests. Budgets are checked before each model request and charged an estimate of its input. When the request ends, the estimate is replaced with what it used, also when the visitor leaves halfway or the provider reports no usage (then ChatCops counts what was written, but not reasoning tokens the provider doesn't stream, such as OpenAI's). A budget can go over by what the requests running at that moment write, and each request asks for no more output than is left. IPv6 visitors are counted per /64 network, since one connection usually has all of its addresses. A used-up budget ends the reply with an error instead of calling the model, and the server logs which one.
 
 The per-IP budget needs the visitor's IP, so it's skipped for requests where the adapter can't tell.
 

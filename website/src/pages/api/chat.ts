@@ -39,9 +39,11 @@ function getChat() {
     // resets at midnight UTC). The per-IP cap of about 100 answers is far
     // more than one reader needs, and it keeps one script from using up the
     // day for everyone, which the 2M-token default per IP would allow.
+    // Replies are capped too: they're counted when they start, whatever
+    // happens to them after.
     budgets: {
-      globalPerDay: { tokens: 5_000_000 },
-      perIpPerDay: { tokens: 250_000 },
+      globalPerDay: { tokens: 5_000_000, messages: 2_000 },
+      perIpPerDay: { tokens: 250_000, messages: 100 },
     },
     ...storageOptions(),
   });

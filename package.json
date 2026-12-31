@@ -25,7 +25,7 @@
     "@changesets/cli": "^2.27.0",
     "@playwright/test": "^1.64.1",
     "@size-limit/file": "^14.2.0",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "chatcops-widget-0-5": "npm:@chatcops/widget@0.5.0",
     "publint": "^0.3.25",
     "size-limit": "^14.2.0",
@@ -47,6 +47,14 @@
         "current",
         "wasm32"
       ]
+    },
+    "overrides": {
+      "css-select@<7": "^7.0.0",
+      "css-what@<8.1.0": "^8.1.0",
+      "domutils@<4.1.0": "^4.1.0",
+      "sharp@<0.35.5": "^0.35.5",
+      "undici@>=7 <7.30.1": "^7.30.1",
+      "ws@>=8 <8.23.0": "^8.23.0"
     }
   }
 }

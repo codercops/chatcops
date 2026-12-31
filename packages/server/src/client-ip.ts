@@ -20,6 +20,29 @@ export function cleanIp(value: string | null | undefined): string | undefined {
   return ip && IP_PATTERN.test(ip) ? ip : undefined;
 }
 
+/**
+ * What per-IP limits count by. One IPv6 connection usually gets a whole /64,
+ * so its addresses share a bucket; otherwise a script could take a new
+ * address for every request. IPv4 addresses stay as they are, also when
+ * they're written as IPv6 (`::ffff:203.0.113.7`).
+ */
+export function ipBucket(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  let host: string;
+  try {
+    // Writes every form of an address the same way, in hex groups.
+    host = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
+  } catch {
+    return ip;
+  }
+  const [start, end] = host.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = end ? [...start, ...Array<string>(8 - start.length - end.length).fill('0'), ...end] : start;
+  if (groups.slice(0, 5).every((group) => group === '0') && groups[5] === 'ffff') {
+    return groups.slice(6).flatMap((group) => [parseInt(group, 16) >> 8, parseInt(group, 16) & 255]).join('.');
+  }
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
 /** Vercel overwrites these headers, so a visitor can't set them there. */
 export function onVercel(): boolean {
   return typeof process !== 'undefined' && Boolean(process.env?.VERCEL);
