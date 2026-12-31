@@ -35,6 +35,19 @@ export interface RetrievalQuery {
   /** The conversation before `text`, oldest first, for follow-up questions. */
   history?: ChatMessage[];
   signal?: AbortSignal;
+  /**
+   * Asks the bot's model something short, for a retriever that searches better
+   * with its help. The server sets it for each message and charges what it uses
+   * to the budgets. Resolves undefined instead of failing (no answer in time, a
+   * budget is used up), so the search can go on without.
+   */
+  ask?: (request: ModelRequest) => Promise<string | undefined>;
+}
+
+/** One short question to the bot's model, outside the conversation. */
+export interface ModelRequest {
+  instructions: string;
+  question: string;
 }
 
 export interface Retriever {

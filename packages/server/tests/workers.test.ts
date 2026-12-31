@@ -41,6 +41,10 @@ const INDEX = JSON.stringify({ version: 1, embedder: null, dimensions: 0, chunks
 
 let outdir: string;
 let mf: Miniflare | undefined;
+/** What the Worker asked the model, oldest first. */
+let asked: string[] = [];
+/** Called when the Worker asks the model something. */
+let onAsked = () => {};
 
 beforeAll(async () => {
   outdir = mkdtempSync(join(tmpdir(), 'chatcops-worker-'));
@@ -61,6 +65,8 @@ beforeAll(async () => {
 afterEach(async () => {
   await mf?.dispose();
   mf = undefined;
+  asked = [];
+  onAsked = () => {};
 });
 afterAll(() => rmSync(outdir, { recursive: true, force: true }));
 
@@ -74,8 +80,13 @@ async function freshWorker(): Promise<(init: RequestInit, path?: string) => Prom
       .map((name) => ({ type: 'ESModule' as const, path: join(outdir, name), contents: readFileSync(join(outdir, name), 'utf8') })),
     modulesRoot: outdir,
     d1Databases: ['DB'],
-    outboundService: async (request: { url: string }) => {
-      if (request.url.startsWith('https://model.test/')) return new WorkerResponse(SSE, { headers: { 'content-type': 'text/event-stream' } });
+    outboundService: async (request: { url: string; text(): Promise<string> }) => {
+      if (request.url.startsWith('https://model.test/')) {
+        asked.push(await request.text());
+        onAsked();
+        await new Promise((done) => setTimeout(done, 20));
+        return new WorkerResponse(SSE, { headers: { 'content-type': 'text/event-stream' } });
+      }
       await new Promise((done) => setTimeout(done, 100));
       return new WorkerResponse(INDEX);
     },
@@ -86,10 +97,10 @@ async function freshWorker(): Promise<(init: RequestInit, path?: string) => Prom
 
 const json = { 'content-type': 'application/json', origin: 'https://shop.example' };
 
-async function chat(send: Awaited<ReturnType<typeof freshWorker>>, conversationId: string): Promise<string> {
+async function chat(send: Awaited<ReturnType<typeof freshWorker>>, conversationId: string, message = 'Hi'): Promise<string> {
   const session = await send({ method: 'POST', headers: json, body: JSON.stringify({ conversationId }) }, '/session');
   const { token } = (await session.json()) as { token: string };
-  const reply = await send({ method: 'POST', headers: { ...json, authorization: `Bearer ${token}` }, body: JSON.stringify({ protocol: 1, conversationId, message: 'Hi' }) });
+  const reply = await send({ method: 'POST', headers: { ...json, authorization: `Bearer ${token}` }, body: JSON.stringify({ protocol: 1, conversationId, message }) });
   return `${reply.status} ${await reply.text()}`;
 }
 
@@ -108,5 +119,21 @@ describe('on Cloudflare Workers', () => {
     const send = await freshWorker();
     await chat((init, path) => send({ ...init, signal: AbortSignal.timeout(ms) }, path), 'gone').catch(() => {});
     expect(await chat(send, 'next')).toContain('Hello.');
+  });
+
+  it('asks the model for search words, also after a visitor left in the middle of that', async () => {
+    const send = await freshWorker();
+    const leave = new AbortController();
+    onAsked = () => leave.abort();
+    await chat((init, path) => send({ ...init, ...(path ? {} : { signal: leave.signal }) }, path), 'gone', 'Wo ist mein Paket geblieben?').catch(() => {});
+    expect(leave.signal.aborted).toBe(true);
+
+    const question = 'Wie bekomme ich mein Geld zurück?';
+    expect(await chat(send, 'next', question)).toContain('Hello.');
+    // What the visitor who left asked can still come in.
+    const forNext = asked.filter((body) => body.includes(question));
+    expect(forNext).toHaveLength(2);
+    expect(forNext[0]).toContain('search words');
+    expect(forNext[1]).toContain('Be brief.');
   });
 });

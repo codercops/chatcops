@@ -14,7 +14,7 @@ It reads up to 100 pages of your site, asks which model should answer and for yo
 | Claude | By words, because Anthropic has no embeddings |
 | Any service with an OpenAI-compatible API, such as OpenRouter or Ollama | By words |
 
-By words means that a question has to share some words with the page. You can add an embedder later: the project's README says how.
+When a question shares few words with your pages, or is in another language, a bot that searches by words asks its model for better ones first. That takes about a second. You can add an embedder later: the project's README says how.
 
 ## What you get
 

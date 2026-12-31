@@ -1,4 +1,4 @@
-export type { Embedder, RetrievedChunk, RetrievalQuery, Retriever, Reranker } from './types.js';
+export type { Embedder, ModelRequest, RetrievedChunk, RetrievalQuery, Retriever, Reranker } from './types.js';
 export {
   vectorRetriever,
   hybridRetriever,
