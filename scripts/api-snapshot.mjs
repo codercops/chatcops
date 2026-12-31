@@ -247,7 +247,13 @@ function snapshot(packageDir) {
 
 const packagesDir = join(root, 'packages');
 const results = readdirSync(packagesDir)
-  .filter((dir) => existsSync(join(packagesDir, dir, 'package.json')))
+  .filter((dir) => {
+    const file = join(packagesDir, dir, 'package.json');
+    if (!existsSync(file)) return false;
+    // A command with nothing to import has no types to keep track of.
+    const { bin, exports } = JSON.parse(readFileSync(file, 'utf8'));
+    return !!exports || !bin;
+  })
   .sort()
   .map((dir) => snapshot(join(packagesDir, dir)));
 

@@ -22,9 +22,13 @@ interface PageRecord {
 }
 
 interface IndexMeta {
+  /** The embedder's id, or `NO_EMBEDDER`. */
   embedder: string;
   dimensions: number;
 }
+
+/** What the manifest has as the embedder of an index built without one. */
+export const NO_EMBEDDER = 'none';
 
 type Fetched =
   | { kind: 'page'; doc: ExtractedDoc; etag?: string; lastModified?: string }
@@ -37,6 +41,7 @@ type Fetched =
  * the store. Pages that haven't changed since the last run (same ETag, or
  * the same extracted text) aren't embedded again, so re-running costs
  * nothing until the site changes. Refuses to mix embedders in one index.
+ * Without an embedder, the index can only be searched by words.
  */
 export async function ingest(config: IngestConfig): Promise<IngestStats> {
   const index = config.index ?? 'default';
@@ -88,18 +93,31 @@ export async function ingest(config: IngestConfig): Promise<IngestStats> {
     { policy }
   );
 
-  if (embedder.dimensions !== store.dimensions) {
+  if (!embedder && store.dimensions !== 0) {
+    throw new Error(
+      `The store holds ${store.dimensions}-dimension vectors, so this index needs an \`embedder\`. An index without embeddings needs a store with 0 dimensions, such as memoryVectors({ dimensions: 0 }).`
+    );
+  }
+  if (embedder && embedder.dimensions !== store.dimensions) {
     throw new Error(
       `The embedder (${embedder.id}) makes ${embedder.dimensions}-dimension vectors, but the store holds ${store.dimensions}.`
     );
   }
+  // The context is only used when a chunk is embedded, so writing it would spend tokens on nothing.
+  if (!embedder && config.contextualize) throw new Error('`contextualize` needs an `embedder`: the context it writes is embedded with each chunk.');
+  const embedderId = embedder?.id ?? NO_EMBEDDER;
   // What wrote the context, if anything: a page is embedded again when this is not what it was built with.
   const writer = config.contextualize ? contextId(config.contextualize.provider) : undefined;
   const contextualize = config.contextualize ? config.contextualize.provider : undefined;
   // Started before anything is fetched, so a model that can't start fails the run and not every page.
   const model: AIProvider | undefined = contextualize && !config.dryRun ? await startProvider(contextualize) : undefined;
   const meta = await manifest.get<IndexMeta>(keys.meta);
-  if (meta && meta.embedder !== embedder.id) {
+  if (meta && meta.embedder !== embedderId) {
+    if (!embedder || meta.embedder === NO_EMBEDDER) {
+      throw new Error(
+        `Index "${index}" was built ${embedder ? 'without embeddings' : `with ${meta.embedder}`}. To ${embedder ? 'add embeddings' : 'build one without embeddings'}, use another name.`
+      );
+    }
     throw new Error(
       `Index "${index}" was built with ${meta.embedder}, not ${embedder.id}. Vectors from different embedders can't be searched together: use the same embedder, or build a new index with another name.`
     );
@@ -138,7 +156,7 @@ export async function ingest(config: IngestConfig): Promise<IngestStats> {
     modelTokens: { inputTokens: 0, outputTokens: 0 },
     errors,
   };
-  if (!config.dryRun) await manifest.set(keys.meta, { embedder: embedder.id, dimensions: embedder.dimensions } satisfies IndexMeta);
+  if (!config.dryRun) await manifest.set(keys.meta, { embedder: embedderId, dimensions: store.dimensions } satisfies IndexMeta);
 
   const selectors = Object.entries(config.selectors ?? {}).map(([glob, selector]) => ({ test: globToRegExp(glob), selector }));
   const selectorFor = (url: string) => selectors.find((entry) => entry.test.test(url))?.selector;
@@ -223,8 +241,10 @@ export async function ingest(config: IngestConfig): Promise<IngestStats> {
         stats.modelTokens.inputTokens += written.usage.inputTokens;
         stats.modelTokens.outputTokens += written.usage.outputTokens;
       }
-      const vectors = await embedder.embed(chunks.map((chunk, i) => (contexts[i] ? `${contexts[i]}\n\n${chunk.text}` : chunk.text)), 'document');
-      stats.embedded += chunks.length;
+      const vectors = embedder
+        ? await embedder.embed(chunks.map((chunk, i) => (contexts[i] ? `${contexts[i]}\n\n${chunk.text}` : chunk.text)), 'document')
+        : chunks.map(() => new Float32Array(0));
+      if (embedder) stats.embedded += chunks.length;
       const metadata = {
         ...(fetched.doc.lang ? { locale: fetched.doc.lang } : {}),
         ...config.metadata?.(fetched.doc),

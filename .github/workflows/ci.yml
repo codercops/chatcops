@@ -125,7 +125,7 @@ jobs:
         run: pnpm --filter @chatcops/website evals:citations
 
       # Warns, without failing, when the docs pages changed since the docs
-      # bot's index (website/public/docs-index) was built.
+      # bot's index (website/public/docs-index.json) was built.
       - name: Docs bot index
         run: pnpm --filter @chatcops/website docs-index:check
 

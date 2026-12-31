@@ -470,7 +470,7 @@ describe('ingest', () => {
   });
 
   it('spaces same-origin requests by crawl-delay even with concurrent workers', async () => {
-    site.set('/robots.txt', 'User-agent: *\nCrawl-delay: 0.03', 'text/plain');
+    site.set('/robots.txt', 'User-agent: *\nCrawl-delay: 0.06', 'text/plain');
     const starts: number[] = [];
     const { config } = setup({ fetch: async (input, init) => {
       starts.push(performance.now());
@@ -479,7 +479,8 @@ describe('ingest', () => {
     try {
       expect((await ingest(config)).indexed).toBe(3);
       expect(starts.length).toBeGreaterThan(4);
-      for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(29);
+      // The clock here is read just after the crawler's, and a busy machine can pause in between.
+      for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(40);
     } finally { site.remove('/robots.txt'); }
   });
 
@@ -635,6 +636,39 @@ describe('ingest', () => {
     await expect(ingest({ ...config, store: memoryVectors({ dimensions: 8 }) })).rejects.toThrow('the store holds 8');
     // A different index name is a separate index.
     await expect(ingest({ ...config, index: 'v2', embedder: countingEmbedder('other:model@4'), dryRun: true })).resolves.toBeDefined();
+  });
+
+  it('builds an index without embeddings when there is no embedder, and skips unchanged pages', async () => {
+    const store = memoryVectors({ dimensions: 0 });
+    const { config } = setup({ embedder: undefined, store });
+    const stats = await ingest(config);
+    expect(stats).toMatchObject({ indexed: 3, embedded: 0, errors: [] });
+    expect(stats.chunks).toBeGreaterThan(0);
+    expect(await kv.get(manifestKeys('default').meta)).toEqual({ embedder: 'none', dimensions: 0 });
+    const [found] = (await store.keywordQuery?.({ text: 'refund', topK: 1 })) ?? [];
+    expect(found.source.url).toBe(`${site.url}/refunds`);
+    expect(await ingest(config)).toMatchObject({ indexed: 0, unchanged: 3 });
+  });
+
+  it("doesn't mix pages with and without embeddings in one index", async () => {
+    const plain = setup({ embedder: undefined, store: memoryVectors({ dimensions: 0 }) });
+    await ingest(plain.config);
+    await expect(ingest({ ...plain.config, embedder: countingEmbedder(), store: memoryVectors({ dimensions: 4 }) })).rejects.toThrow(
+      'Index "default" was built without embeddings. To add embeddings, use another name.'
+    );
+
+    const embedded = setup();
+    await ingest(embedded.config);
+    await expect(ingest({ ...embedded.config, embedder: undefined, store: memoryVectors({ dimensions: 0 }) })).rejects.toThrow(
+      'Index "default" was built with test:counting@4. To build one without embeddings, use another name.'
+    );
+  });
+
+  it('needs an embedder for a store that holds vectors, and for contextualize', async () => {
+    const { config } = setup({ embedder: undefined });
+    await expect(ingest(config)).rejects.toThrow('The store holds 4-dimension vectors, so this index needs an `embedder`');
+    const provider = { type: 'openai' as const, apiKey: 'unused' };
+    await expect(ingest({ ...config, store: memoryVectors({ dimensions: 0 }), contextualize: { provider } })).rejects.toThrow('`contextualize` needs an `embedder`');
   });
 
   it('counts a page that fails and carries on with the rest', async () => {

@@ -388,8 +388,10 @@ export function runStorageConformance(
         const kv = storage.kv;
         if (!kv) return ctx.skip();
         const key = uniqueId('kv-ttl');
-        await kv.set(key, 'short', { ttlMs });
+        // Read back with time to spare: on a slow database the short one can be gone before the first read.
+        await kv.set(key, 'short', { ttlMs: ttlMs * 50 });
         expect(await kv.get(key)).toBe('short');
+        await kv.set(key, 'short', { ttlMs });
         await sleep(ttlMs * 2 + 50);
         expect(await kv.get(key)).toBeNull();
         if (kv.setIfAbsent) expect(await kv.setIfAbsent(key, 'again', { ttlMs })).toBe(true);

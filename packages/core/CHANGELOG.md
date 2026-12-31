@@ -1,5 +1,33 @@
 # @chatcops/core
 
+## 1.5.0
+
+### Minor Changes
+
+- a6ac0c6: Bots without an embedder find pages for questions asked in other words or another language. When no page has most of the question's words, `keywordRetriever` and `indexFileRetriever` ask the bot's model for the words the right page might use, and search with those too. It's one short request, charged to your budgets, and `askModel: false` turns it off. Your own retrievers can ask the model the same way with `query.ask`.
+
+### Patch Changes
+
+- 8f462fa: The storage conformance suite in `@chatcops/core/testing` no longer fails on a slow database when a value expires before it's read back.
+
+## 1.4.0
+
+### Minor Changes
+
+- 543ced1: `memoryVectors` finds the right page by words more often. It ignores English filler words, treats singular and plural as the same word, and counts words in the page title and section heading twice. This changes the order `hybridRetriever` returns with this store. The other stores search as before.
+
+### Patch Changes
+
+- 34870c4: The numbers in a reply match the list of sources under it. Pages are numbered in the order they're first cited, so a reply that cites one page says `[1]`, and two passages from the same page share a number.
+
+## 1.3.0
+
+### Minor Changes
+
+- 5766dcd: Keep a search index in one JSON file instead of a database. `chatcops ingest --crawl <url> --out chatcops-index.json` writes it with no config file or API key, `chatcops search --file` reads it, and `indexFileRetriever({ read })` searches it in memory on Node, Vercel or Workers. With `refreshMs` it picks up a new file without a restart. In code, `buildIndexFile()` from `@chatcops/ingest` builds one.
+- 3959c0f: Answer from your pages without an embedding model. `keywordRetriever({ store })` searches an index by words only, so a bot on Claude needs no second API key. Leave out the `embedder` and use `memoryVectors({ dimensions: 0 })` to build an index without embeddings with `ingest()` or `chatcops ingest`, and `chatcops search` can read it. It misses pages that say the same thing in other words or another language, so `hybridRetriever` stays the better choice when you can embed. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings.
+- 262507c: Move to zod 4.6, which fixes a memory exhaustion bug in zod 3 that `npm audit` reports. Chat requests are checked by the same rules. If you use `chatRequestSchema` from `@chatcops/server` or pass your own error to `describeInvalidRequest`, your project needs zod 4 too. Error messages from `chatcops test` for a bad fixture are worded differently.
+
 ## 1.2.2
 
 ### Patch Changes

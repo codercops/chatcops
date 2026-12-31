@@ -20,7 +20,7 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 <CardGrid>
   <Card title="Quick Start" icon="rocket">
-    Add a chatbot to your website in under 5 minutes. [Get started →](/getting-started/quick-start)
+    Set up a bot that answers from your site with one command. [Get started →](/getting-started/quick-start)
   </Card>
   <Card title="Widget Config" icon="setting">
     Customize appearance, branding, and behavior. [Configure →](/widget/configuration)
@@ -37,9 +37,14 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 | Package | Description |
 |---------|-------------|
-| `@chatcops/widget` | Embeddable chat widget (IIFE + ESM), Shadow DOM isolated, ~7KB gzipped |
-| `@chatcops/server` | Server handler + Express, Vercel, Cloudflare adapters |
-| `@chatcops/core` | AI provider abstraction, tools, knowledge base, i18n, analytics |
+| `create-chatcops` | Sets up a bot for your site: `npx create-chatcops https://your-site.example` |
+| `@chatcops/widget` | The chat widget, as a script tag or an ES module. Under 5 kB gzipped until someone opens it |
+| `@chatcops/server` | The server, with adapters for Express, Next.js, Vercel and Cloudflare Workers |
+| `@chatcops/core` | AI providers, tools, search and limits |
+| `@chatcops/react` | A `<ChatCops>` component and a `useChatCops()` hook |
+| `@chatcops/cli` | The `chatcops` command: `ingest`, `search` and `test` |
+| `@chatcops/ingest` | Turns a site into a search index |
+| `@chatcops/store-*` | Postgres, SQLite, Cloudflare, Redis and Upstash Vector |
 
 ## Architecture
 

@@ -1,5 +1,39 @@
 # @chatcops/server
 
+## 1.4.0
+
+### Minor Changes
+
+- a6ac0c6: Bots without an embedder find pages for questions asked in other words or another language. When no page has most of the question's words, `keywordRetriever` and `indexFileRetriever` ask the bot's model for the words the right page might use, and search with those too. It's one short request, charged to your budgets, and `askModel: false` turns it off. Your own retrievers can ask the model the same way with `query.ask`.
+
+### Patch Changes
+
+- Updated dependencies [8f462fa]
+- Updated dependencies [a6ac0c6]
+  - @chatcops/core@1.5.0
+
+## 1.3.1
+
+### Patch Changes
+
+- Updated dependencies [34870c4]
+- Updated dependencies [543ced1]
+  - @chatcops/core@1.4.0
+
+## 1.3.0
+
+### Minor Changes
+
+- 262507c: Move to zod 4.6, which fixes a memory exhaustion bug in zod 3 that `npm audit` reports. Chat requests are checked by the same rules. If you use `chatRequestSchema` from `@chatcops/server` or pass your own error to `describeInvalidRequest`, your project needs zod 4 too. Error messages from `chatcops test` for a bad fixture are worded differently.
+
+### Patch Changes
+
+- 61d0e22: Fix a bot on Cloudflare Workers that could stop answering until its instance was replaced. When the first request to a new instance ended early, such as the CORS preflight a browser sends for a widget on another domain, everyone after it waited for setup work that had stopped with that request. Every request now does the setup itself until it has worked once. A setup that fails, of the AI provider or the D1 tables, is tried again on the next request instead of failing for good.
+- Updated dependencies [5766dcd]
+- Updated dependencies [3959c0f]
+- Updated dependencies [262507c]
+  - @chatcops/core@1.3.0
+
 ## 1.2.2
 
 ### Patch Changes
