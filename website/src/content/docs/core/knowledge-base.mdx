@@ -217,10 +217,10 @@ export default defineConfig({
 ```
 
 ```bash
-npx chatcops ingest              # build or update the index
-npx chatcops ingest --dry-run    # see what would be indexed
-npx chatcops ingest --contextualize   # have a model write context for each chunk first
-npx chatcops search "how much is the Team plan?"
+npx @chatcops/cli ingest              # build or update the index
+npx @chatcops/cli ingest --dry-run    # see what would be indexed
+npx @chatcops/cli ingest --contextualize   # have a model write context for each chunk first
+npx @chatcops/cli search "how much is the Team plan?"
 ```
 
 `--contextualize` turns on contextual retrieval with the provider in `ingest.contextualize.provider` in the config, and stops with a message when the config has none. Without the flag a run never asks a model, so it never costs model tokens by surprise. Its summary line says how many chunks got a context and the tokens used, and `--json` has them in `stats`.
@@ -232,8 +232,8 @@ Use a persistent store in a real config. Add `--json` in CI for one JSON object 
 A small site doesn't need a database for this. `--out` writes the whole index to one JSON file, and needs no config file or API key:
 
 ```bash
-npx chatcops ingest --crawl https://example.com --out chatcops-index.json
-npx chatcops search "how much is the Team plan?" --file chatcops-index.json
+npx @chatcops/cli ingest --crawl https://example.com --out chatcops-index.json
+npx @chatcops/cli search "how much is the Team plan?" --file chatcops-index.json
 ```
 
 Give the server the file with `indexFileRetriever`:
@@ -390,6 +390,6 @@ It finds a page when the question uses the page's own words, and misses it when 
 
 Only `memoryVectors` and [index files](#an-index-in-one-file) can hold an index without embeddings. `keywordRetriever` also searches an index that has them, in any store with `keywordQuery`.
 
-`memoryVectors` keeps the whole index in memory, which suits tests and small sites. It holds at most `maxRecords` chunks (50,000 by default), and an upsert past that fails rather than dropping anything. For a bigger index, or one that survives a restart, use one of the [vector stores](/server/storage/#vector-stores).
+In `memoryVectors`, the word search ignores English filler words such as "how" and "the", treats "refund" and "refunds" as the same word, and counts a word in the page title or section heading twice. `memoryVectors` keeps the whole index in memory, which suits tests and small sites. It holds at most `maxRecords` chunks (50,000 by default), and an upsert past that fails rather than dropping anything. For a bigger index, or one that survives a restart, use one of the [vector stores](/server/storage/#vector-stores).
 
 The index has to be built and searched with the same embedder; a retriever refuses an embedder whose vectors are a different size from the store's. A command that builds the index from your sitemap is next.

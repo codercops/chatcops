@@ -190,7 +190,7 @@ export interface ChatTool {
 export declare function checkAnswered(input: AnswerCheck): AnswerVerdict;
 
 export declare class CitationParser {
-    constructor(count: number);
+    constructor(count: number, numberFor?: ((index: number) => number) | undefined);
     push(delta: string): {
         cited: number[];
         text: string;
@@ -656,7 +656,7 @@ export interface PageContext {
     data?: Record<string, string>;
 }
 
-export declare function parseCitations(text: string, count: number): {
+export declare function parseCitations(text: string, count: number, numberFor?: (index: number) => number): {
     cited: number[];
     text: string;
 };

@@ -65,6 +65,57 @@ describe('memoryVectors', () => {
     await expect(store.upsert([record('c', [1, 0])])).rejects.toThrow('has 2 dimensions, but this store holds 0');
   });
 
+  describe('keywordQuery', () => {
+    const ids = async (docs: Array<Partial<VectorRecord> & { id: string }>, text: string) => {
+      const store = memoryVectors({ dimensions: 0 });
+      await store.upsert(docs.map(({ id, ...extra }) => record(id, [], extra)));
+      return (await store.keywordQuery?.({ text, topK: 10 }))?.map((r) => r.id);
+    };
+
+    it('matches singular and plural forms both ways', async () => {
+      const docs = [
+        { id: 'refund', text: 'A refund arrives in 14 days' },
+        { id: 'policies', text: 'Our policies' },
+        { id: 'boxes', text: 'Boxes of tea' },
+        { id: 'classes', text: 'Evening classes' },
+      ];
+      expect(await ids(docs, 'refunds')).toEqual(['refund']);
+      expect(await ids(docs, 'policy')).toEqual(['policies']);
+      expect(await ids(docs, 'box')).toEqual(['boxes']);
+      expect(await ids(docs, 'class')).toEqual(['classes']);
+      expect(await ids(docs, "the refund's date")).toEqual(['refund']);
+    });
+
+    it('leaves short words, words ending in ss and other scripts alone', async () => {
+      const docs = [
+        { id: 'css', text: 'Change it with CSS' },
+        { id: 'accessible', text: 'Access for everyone' },
+        { id: 'ja', text: '料金プランは月額です' },
+      ];
+      expect(await ids(docs, 'css')).toEqual(['css']);
+      expect(await ids(docs, 'access')).toEqual(['accessible']);
+      expect(await ids(docs, '料金')).toEqual(['ja']);
+    });
+
+    it('ignores filler words, unless there is nothing else to go on', async () => {
+      const docs = [
+        { id: 'filler', text: 'How do I do this and what does it do for you?' },
+        { id: 'theme', text: 'Theme colors' },
+      ];
+      expect(await ids(docs, 'How do I change the theme?')).toEqual(['theme']);
+      expect(await ids(docs, 'What does this do?')).toEqual(['filler']);
+    });
+
+    it('counts a word in the page title or section as more than one in the text', async () => {
+      const source = { id: 'page', url: 'https://example.test/' };
+      const docs = [
+        { id: 'a', text: 'Set the theme once', source },
+        { id: 'b', text: 'Pick your colors', source: { ...source, title: 'Theme', section: 'Colors' } },
+      ];
+      expect(await ids(docs, 'theme')).toEqual(['b', 'a']);
+    });
+  });
+
   it('has no keyword results for a query with no words', async () => {
     const store = memoryVectors({ dimensions: 2 });
     await store.upsert([record('a', [1, 0], { text: 'Hello there' })]);
