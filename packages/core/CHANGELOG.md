@@ -1,5 +1,15 @@
 # @chatcops/core
 
+## 1.4.0
+
+### Minor Changes
+
+- 543ced1: `memoryVectors` finds the right page by words more often. It ignores English filler words, treats singular and plural as the same word, and counts words in the page title and section heading twice. This changes the order `hybridRetriever` returns with this store. The other stores search as before.
+
+### Patch Changes
+
+- 34870c4: The numbers in a reply match the list of sources under it. Pages are numbered in the order they're first cited, so a reply that cites one page says `[1]`, and two passages from the same page share a number.
+
 ## 1.3.0
 
 ### Minor Changes
