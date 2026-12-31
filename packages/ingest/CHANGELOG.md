@@ -1,5 +1,21 @@
 # @chatcops/ingest
 
+## 0.4.0
+
+### Minor Changes
+
+- 5766dcd: Keep a search index in one JSON file instead of a database. `chatcops ingest --crawl <url> --out chatcops-index.json` writes it with no config file or API key, `chatcops search --file` reads it, and `indexFileRetriever({ read })` searches it in memory on Node, Vercel or Workers. With `refreshMs` it picks up a new file without a restart. In code, `buildIndexFile()` from `@chatcops/ingest` builds one.
+- 3959c0f: Answer from your pages without an embedding model. `keywordRetriever({ store })` searches an index by words only, so a bot on Claude needs no second API key. Leave out the `embedder` and use `memoryVectors({ dimensions: 0 })` to build an index without embeddings with `ingest()` or `chatcops ingest`, and `chatcops search` can read it. It misses pages that say the same thing in other words or another language, so `hybridRetriever` stays the better choice when you can embed. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings.
+
+### Patch Changes
+
+- 48402e5: Fix three problems when indexing a site from its HTML. A crawl no longer follows `nofollow` links or paths under `/cdn-cgi/`: on sites with Cloudflare's AI Labyrinth turned on, that filled the index with made-up pages. Headings from docs sites no longer include the text of their anchor link, such as "Section titled Pricing". Code samples keep their line breaks on Starlight and Docusaurus sites. If you indexed a site with an earlier version, run `chatcops ingest` once with `--force --prune`: that reads every page again and removes the made-up ones.
+- c4fa623: Fix `chatcops ingest` running out of memory on a page with an empty heading, such as `# <Logo />` in a Markdown file with Windows line endings. Pages with very long runs of tabs are also read much faster.
+- Updated dependencies [5766dcd]
+- Updated dependencies [3959c0f]
+- Updated dependencies [262507c]
+  - @chatcops/core@1.3.0
+
 ## 0.3.1
 
 ### Patch Changes
