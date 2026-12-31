@@ -335,6 +335,8 @@ const config: Partial<ChatCopsServerConfig> = {
 
 Tokens count input and output at face value, and every request sends the conversation so far, so a long conversation uses up a token budget faster than its length suggests. Budgets are checked before each model request and charged an estimate of its input. When the request ends, the estimate is replaced with what it used, also when the visitor leaves halfway or the provider reports no usage (then ChatCops counts what was written, but not reasoning tokens the provider doesn't stream, such as OpenAI's). A budget can go over by what the requests running at that moment write, and each request asks for no more output than is left. IPv6 visitors are counted per /64 network, since one connection usually has all of its addresses. A used-up budget ends the reply with an error instead of calling the model, and the server logs which one.
 
+Searching [without embeddings](/core/knowledge-base/#searching-without-embeddings) can take a short model request before the reply. Its tokens and dollars count like any other. It isn't counted as a reply, and it isn't made when a budget has no replies left.
+
 The per-IP budget needs the visitor's IP, so it's skipped for requests where the adapter can't tell.
 
 For persistent conversations, custom stores, Postgres, Redis, and the storage capabilities available to the server, see [the storage page](/server/storage/).
@@ -426,6 +428,7 @@ Or pass your own: anything with `debug`, `info`, `warn` and `error` methods that
 | `unhandled_error` | error | Anything else that went wrong while answering a request |
 | `analytics_write_failed`, `analytics_flush_failed` | error | Events couldn't be written to the store |
 | `budget_exceeded` | warn | A budget is used up, so a reply was refused |
+| `model_question_failed` | warn | The model couldn't suggest search words in time, so the search went on without them |
 | `origin_refused` | warn | A page whose origin isn't in `allowedOrigins` was refused |
 | `insecure_config` | warn, error | A security setting needs attention at startup |
 | `reply_truncated`, `config_warning`, `memory_storage`, `client_ip`, `turnstile_unavailable` | warn | Something to fix in the setup |

@@ -1,0 +1,49 @@
+{
+  "name": "create-chatcops",
+  "version": "0.0.1",
+  "description": "Set up an AI chat that answers from your own site, from one command and one API key",
+  "keywords": [
+    "chatcops",
+    "chatbot",
+    "create",
+    "docs",
+    "rag"
+  ],
+  "homepage": "https://chat.codercops.com",
+  "bugs": "https://github.com/codercops/chatcops/issues",
+  "type": "module",
+  "bin": {
+    "create-chatcops": "dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codercops/chatcops.git",
+    "directory": "packages/create-chatcops"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@chatcops/cli": "workspace:^",
+    "@chatcops/core": "workspace:^",
+    "@chatcops/server": "workspace:^",
+    "@types/node": "^22",
+    "express": "^5.3.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.11"
+  }
+}

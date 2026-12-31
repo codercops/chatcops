@@ -92,6 +92,7 @@ export type {
   Embedder,
   RetrievedChunk,
   RetrievalQuery,
+  ModelRequest,
   Retriever,
   Reranker,
   OpenAIEmbedderOptions,

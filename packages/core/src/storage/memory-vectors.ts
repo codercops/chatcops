@@ -69,8 +69,15 @@ export function segmentWords(text: string): string[] {
  * The database stores save `segmentWords` in their indexes, so changing that
  * would mean indexing again.
  */
-function searchWords(text: string): string[] {
+export function searchWords(text: string): string[] {
   return segmentWords(text).map(singular);
+}
+
+/** The words of a question that say what it's after, once each. All of them when it has nothing but filler. */
+export function tellingWords(question: string): string[] {
+  const all = [...new Set(searchWords(question))];
+  const telling = all.filter((word) => !FILLER.has(word));
+  return telling.length ? telling : all;
 }
 
 function singular(word: string): string {
@@ -141,9 +148,7 @@ class MemoryVectorStore implements VectorStore {
   }
 
   async keywordQuery({ text, topK, filter }: KeywordQuery): Promise<ScoredRecord[]> {
-    const all = [...new Set(searchWords(text))];
-    const telling = all.filter((word) => !FILLER.has(word));
-    const words = telling.length ? telling : all;
+    const words = tellingWords(text);
     const candidates = [...this.matching(filter)];
     if (words.length === 0 || candidates.length === 0) return [];
     const averageLength = candidates.reduce((sum, stored) => sum + stored.length, 0) / candidates.length || 1;

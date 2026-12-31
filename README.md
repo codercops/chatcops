@@ -10,9 +10,17 @@ An open source AI chat widget that answers visitors from your own pages, with li
 
 Try it on the [docs site](https://chat.codercops.com): the assistant there answers from the docs and links the page each answer came from.
 
-Starting a new site? [chatcops-starter](https://github.com/codercops/chatcops-starter) is a Next.js site with the widget and the server already set up. Deploy it to Vercel or Netlify in one click, or use it as a GitHub template.
-
 ## Quick Start
+
+```bash
+npx create-chatcops https://your-site.example
+```
+
+It reads your site, asks for one API key (OpenAI, Gemini, Claude or any OpenAI-compatible service) and opens a page with a chat that answers from your pages. No database needed. The bot is a small Node.js project you can run on any host.
+
+Using Next.js? [chatcops-starter](https://github.com/codercops/chatcops-starter) is a site with the widget and the server already set up. Deploy it to Vercel or Netlify in one click, or use it as a GitHub template.
+
+## Add it to a server you have
 
 ### 1. Add the widget to your site
 
@@ -66,6 +74,7 @@ That's a working chat. Next, let it [answer from your own pages](https://chat.co
 
 | Package | What it's for |
 |---------|-------------|
+| [`create-chatcops`](./packages/create-chatcops) | Sets up a bot for your site with one command |
 | [`@chatcops/widget`](./packages/widget) | The chat widget, as a script tag or an ES module |
 | [`@chatcops/server`](./packages/server) | The server, with adapters for Express, Next.js, Vercel and Cloudflare Workers |
 | [`@chatcops/core`](./packages/core) | AI providers, tools, search and limits |
@@ -189,7 +198,7 @@ Questions, or want to chat with other contributors? Join the [CODERCOPS Discord]
 
 ## Maintainers and funding
 
-ChatCops is maintained by CODERCOPS together with contributors who have Triage access. [GOVERNANCE.md](https://github.com/codercops/.github/blob/main/GOVERNANCE.md) lists who they are and how to become one. The project is free and MIT licensed, and CODERCOPS doesn't sell it or a hosted version of it. If it's useful to you, you can [sponsor the maintainers](https://github.com/sponsors/anurag629). The money pays for review time and hosting.
+ChatCops is maintained by CODERCOPS together with contributors who have Triage access. [GOVERNANCE.md](https://github.com/codercops/.github/blob/main/GOVERNANCE.md) lists who they are and how to become one. The project is free and MIT licensed, and CODERCOPS doesn't sell it or a hosted version of it. If it's useful to you, you can [sponsor the maintainers](https://github.com/sponsors/codercops). The money pays for review time and hosting.
 
 ## License
 

@@ -30,6 +30,7 @@ import {
   type RetrievedChunk,
   type CounterStore,
   type LegacyChunk,
+  type TokenUsage,
   type WireErrorBody,
   type WireErrorCode,
   type WirePart,
@@ -43,6 +44,7 @@ import { logSecurityAtStartup } from './security/startup-checks.js';
 import { VISITOR_CONTEXT_INSTRUCTION, buildVisitorContext, isLocaleTag, withVisitorContext } from './visitor-context.js';
 import { WebhookDispatcher } from './webhook.js';
 import { historyBefore, knowledgeContext } from './knowledge.js';
+import { modelAsker } from './model-asker.js';
 import { rejectRemovedOptions } from './removed-options.js';
 
 export function createChatHandler(config: ChatCopsServerConfig) {
@@ -362,8 +364,21 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     const context: string[] = [];
     let sources: RetrievedChunk[] = [];
     const retrieving = config.knowledge?.some((source) => source.retrieve) ?? false;
+    const guard = guardFor(user?.tier);
+    const budget = guard ? { guard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: ipBucket(clientIp) } : {}) } } : undefined;
+    const usedBefore: TokenUsage = { inputTokens: 0, outputTokens: 0 };
     if (config.knowledge?.length) {
-      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), signal);
+      const ask = modelAsker({
+        provider,
+        budget,
+        logger: log,
+        signal,
+        onUsage: (usage) => {
+          usedBefore.inputTokens += usage.inputTokens;
+          usedBefore.outputTokens += usage.outputTokens;
+        },
+      });
+      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), { signal, ask });
       if (found.context) context.push(found.context);
       sources = found.sources;
     }
@@ -404,9 +419,8 @@ export function createChatHandler(config: ChatCopsServerConfig) {
       exposeUsage: config.exposeUsage,
       logger: log,
       signal,
-      ...(budgetGuard
-        ? { budget: { guard: guardFor(user?.tier) ?? budgetGuard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: ipBucket(clientIp) } : {}) } } }
-        : {}),
+      ...(budget ? { budget } : {}),
+      usedBefore,
       onPart: (part) => {
         if (part.type !== 'lead-captured') return;
         analytics?.track(ANALYTICS_EVENTS.leadCaptured, { conversationId: req.conversationId });

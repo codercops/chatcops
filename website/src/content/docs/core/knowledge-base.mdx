@@ -255,6 +255,7 @@ const knowledge = retrieverKnowledge(
 | `read` | required | Returns the file |
 | `embedder` | none | The embedder the file was built with. Leave it out for a file without embeddings |
 | `refreshMs` | never | Read the file again once the copy in memory is this old, so a new index is picked up without a restart. If that fails, the old copy stays and a warning is logged |
+| `askModel` | `true` | For a file without embeddings: let the bot's model suggest search words when a question shares few with the pages. See [searching without embeddings](#searching-without-embeddings) |
 | `candidates`, `reranker` | 20, none | As for the [retrievers](#retrieval-from-a-vector-store) |
 
 With an `embedder` in `chatcops.config.ts`, the file has embeddings and is searched by meaning and words. Without one it's searched [by words only](#searching-without-embeddings). The file is written from scratch on every run, so `--prune`, `--force` and `--index` don't apply, and a run that finds nothing leaves the old file in place. In code, `buildIndexFile()` from `@chatcops/ingest` takes the same options as `ingest()`, without a store or manifest.
@@ -341,7 +342,7 @@ There are three retrievers:
 |---|---|---|
 | `vectorRetriever({ store, embedder })` | Meaning: the question is embedded and compared with every chunk | Any vector store |
 | `hybridRetriever({ store, embedder })` | Meaning and exact words, merged by rank (reciprocal rank fusion, `rrfK` 60) | A store with `keywordQuery` |
-| `keywordRetriever({ store })` | Exact words only, with no embedding model | A store with `keywordQuery` |
+| `keywordRetriever({ store })` | Words only, with no embedding model. The bot's model helps when a question uses other words | A store with `keywordQuery` |
 
 Hybrid search is the better default when the store supports it. Words catch what meaning misses, such as product names, error codes and part numbers.
 
@@ -386,7 +387,11 @@ await ingest({
 const knowledge = retrieverKnowledge(keywordRetriever({ store: vectors }), { topK: 5 });
 ```
 
-It finds a page when the question uses the page's own words, and misses it when the question says the same thing differently or in another language. If you can embed, use `hybridRetriever`. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings, and you can't add them to it later: build a new index.
+It finds a page when the question uses the page's own words. When no page has most of them, because the question says it differently or is in another language, the bot's model writes the words the right page might use, and the search runs again with those too. We tried it on two documentation sites in English. For questions in other languages, the right page was among the five results for 13% and 42% before, and for 75% to 100% with the model's help, depending on the site and the model.
+
+That help is one short request, about 300 tokens, and takes about a second. Greetings and questions the pages answer in their own words don't need it. It's charged to your [budgets](/server/setup/#budgets), and the search goes on without it when the model fails or takes more than four seconds. `askModel: false` turns it off, here and in `indexFileRetriever`. `chatcops search` has no model to ask, so it shows what the question's own words find.
+
+If you can embed, use `hybridRetriever`, which doesn't have the wait. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings, and you can't add them to it later: build a new index.
 
 Only `memoryVectors` and [index files](#an-index-in-one-file) can hold an index without embeddings. `keywordRetriever` also searches an index that has them, in any store with `keywordQuery`.
 

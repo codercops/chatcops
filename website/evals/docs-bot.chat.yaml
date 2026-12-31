@@ -16,6 +16,13 @@ tests:
           - contains: MIT
           - judge: "Says ChatCops itself is free and open source, and that the AI provider's usage is paid separately."
 
+  - name: starts a new bot with the one command
+    tags: [setup]
+    turns:
+      - user: What's the quickest way to get a bot that answers from my website?
+        expect:
+          - contains: npx create-chatcops
+
   - name: explains the script tag install
     tags: [setup]
     turns:
