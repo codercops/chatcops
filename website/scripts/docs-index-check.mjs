@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { docsPages } from './docs-pages.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const built = JSON.parse(readFileSync(join(root, 'public', 'docs-index', 'chunks.json'), 'utf8')).pages;
+const built = JSON.parse(readFileSync(join(root, 'docs-index-pages.json'), 'utf8'));
 const now = docsPages(root);
 const changed = [...new Set([...Object.keys(built), ...Object.keys(now)])].filter((page) => built[page] !== now[page]).sort();
 

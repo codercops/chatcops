@@ -12,6 +12,15 @@ export interface VectorRetrieverOptions {
   reranker?: Reranker;
 }
 
+export interface KeywordRetrieverOptions {
+  /** A store with `keywordQuery`. It can be an index without embeddings. */
+  store: VectorStore;
+  /** Records fetched before reranking. Default 20, and never fewer than `topK`. */
+  candidates?: number;
+  /** Optional: reorders the candidates before the top ones are kept. */
+  reranker?: Reranker;
+}
+
 export interface HybridRetrieverOptions extends VectorRetrieverOptions {
   /** The k in reciprocal rank fusion. Default 60. */
   rrfK?: number;
@@ -62,6 +71,27 @@ export function hybridRetriever(options: HybridRetrieverOptions): Retriever {
 }
 
 /**
+ * Searches by words only, so it needs no embedding model and no key for one.
+ * It finds a page that uses the visitor's own words, and misses one that says
+ * the same thing differently or in another language. Use `hybridRetriever`
+ * when you can embed. The store needs `keywordQuery`.
+ */
+export function keywordRetriever(options: KeywordRetrieverOptions): Retriever {
+  const { store } = options;
+  if (!store.keywordQuery) {
+    throw new Error('keywordRetriever needs a store with keywordQuery. Use vectorRetriever for this store.');
+  }
+  const keywordQuery = store.keywordQuery.bind(store);
+  return {
+    async retrieve(query) {
+      const { text, topK, candidates } = plan(query, options);
+      const found = await keywordQuery({ text, topK: candidates, filter: query.filter });
+      return finish(text, found.map(toChunk), topK, options.reranker, query.signal);
+    },
+  };
+}
+
+/**
  * Merges ranked lists: each record scores `1 / (k + rank)` in every list it's
  * in (rank from 1), summed. Records high in both lists win; scores on
  * different scales (cosine, BM25) never have to be compared.
@@ -79,7 +109,7 @@ export function reciprocalRankFusion(lists: ScoredRecord[][], k = 60): Retrieved
   return [...fused.values()].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
 }
 
-function plan(query: RetrievalQuery, options: VectorRetrieverOptions) {
+function plan(query: RetrievalQuery, options: { candidates?: number }) {
   const topKValue = typeof query.topK === 'number' && Number.isFinite(query.topK) ? query.topK : DEFAULT_TOP_K;
   const topK = Math.max(1, Math.floor(topKValue));
   const candidates = typeof options.candidates === 'number' && Number.isFinite(options.candidates) ? options.candidates : DEFAULT_CANDIDATES;
@@ -112,6 +142,9 @@ function toChunk(record: ScoredRecord): RetrievedChunk {
 }
 
 function checkDimensions({ store, embedder }: VectorRetrieverOptions): void {
+  if (store.dimensions === 0) {
+    throw new Error('This index has no embeddings, so it can only be searched by words. Use keywordRetriever, or build the index with an embedder.');
+  }
   if (store.dimensions !== embedder.dimensions) {
     throw new Error(
       `The embedder (${embedder.id}) makes ${embedder.dimensions}-dimension vectors, but the store holds ${store.dimensions}. Use the embedder the index was built with.`

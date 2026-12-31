@@ -102,6 +102,28 @@ describe('discover', () => {
     }
   });
 
+  it("doesn't follow nofollow links or Cloudflare's own pages when crawling", async () => {
+    site.set(
+      '/crawl/nf/start',
+      `<a href="/crawl/nf/a">A</a>
+       <a rel="noopener" href="/crawl/nf/b">B</a>
+       <a href="/crawl/nf/cart" rel="nofollow noopener" style="display: none">Cart</a>
+       <a rel=NoFollow href="/crawl/nf/login">Log in</a>
+       <a href="/cdn-cgi/content?id=1">Decoy</a>`
+    );
+    for (const path of ['a', 'b', 'cart', 'login']) site.set(`/crawl/nf/${path}`, '<p>Page</p>');
+    site.set('/cdn-cgi/content', '<p>Made up</p>');
+    const before = site.requests.length;
+    try {
+      const { pages, errors } = await discover([{ type: 'crawl', url: `${site.url}/crawl/nf/start` }], discoverOptions());
+      expect(errors).toEqual([]);
+      expect(pages.map((p) => p.url.replace(site.url, ''))).toEqual(['/crawl/nf/start', '/crawl/nf/a', '/crawl/nf/b']);
+      expect(site.requests.slice(before).filter((path) => /cart|login|cdn-cgi/.test(path))).toEqual([]);
+    } finally {
+      for (const path of ['/crawl/nf/start', '/crawl/nf/a', '/crawl/nf/b', '/crawl/nf/cart', '/crawl/nf/login', '/cdn-cgi/content']) site.remove(path);
+    }
+  });
+
   it('limits crawl with maxPages counting the start page', async () => {
     site.set('/crawl/mp/start', '<a href="/crawl/mp/a">A</a><a href="/crawl/mp/b">B</a><a href="/crawl/mp/c">C</a>');
     site.set('/crawl/mp/a', '<p>A</p>');
@@ -613,6 +635,39 @@ describe('ingest', () => {
     await expect(ingest({ ...config, store: memoryVectors({ dimensions: 8 }) })).rejects.toThrow('the store holds 8');
     // A different index name is a separate index.
     await expect(ingest({ ...config, index: 'v2', embedder: countingEmbedder('other:model@4'), dryRun: true })).resolves.toBeDefined();
+  });
+
+  it('builds an index without embeddings when there is no embedder, and skips unchanged pages', async () => {
+    const store = memoryVectors({ dimensions: 0 });
+    const { config } = setup({ embedder: undefined, store });
+    const stats = await ingest(config);
+    expect(stats).toMatchObject({ indexed: 3, embedded: 0, errors: [] });
+    expect(stats.chunks).toBeGreaterThan(0);
+    expect(await kv.get(manifestKeys('default').meta)).toEqual({ embedder: 'none', dimensions: 0 });
+    const [found] = (await store.keywordQuery?.({ text: 'refund', topK: 1 })) ?? [];
+    expect(found.source.url).toBe(`${site.url}/refunds`);
+    expect(await ingest(config)).toMatchObject({ indexed: 0, unchanged: 3 });
+  });
+
+  it("doesn't mix pages with and without embeddings in one index", async () => {
+    const plain = setup({ embedder: undefined, store: memoryVectors({ dimensions: 0 }) });
+    await ingest(plain.config);
+    await expect(ingest({ ...plain.config, embedder: countingEmbedder(), store: memoryVectors({ dimensions: 4 }) })).rejects.toThrow(
+      'Index "default" was built without embeddings. To add embeddings, use another name.'
+    );
+
+    const embedded = setup();
+    await ingest(embedded.config);
+    await expect(ingest({ ...embedded.config, embedder: undefined, store: memoryVectors({ dimensions: 0 }) })).rejects.toThrow(
+      'Index "default" was built with test:counting@4. To build one without embeddings, use another name.'
+    );
+  });
+
+  it('needs an embedder for a store that holds vectors, and for contextualize', async () => {
+    const { config } = setup({ embedder: undefined });
+    await expect(ingest(config)).rejects.toThrow('The store holds 4-dimension vectors, so this index needs an `embedder`');
+    const provider = { type: 'openai' as const, apiKey: 'unused' };
+    await expect(ingest({ ...config, store: memoryVectors({ dimensions: 0 }), contextualize: { provider } })).rejects.toThrow('`contextualize` needs an `embedder`');
   });
 
   it('counts a page that fails and carries on with the rest', async () => {

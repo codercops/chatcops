@@ -15,6 +15,17 @@ const source = { type: 'sitemap', url: 'https://your-site.example/sitemap.xml' }
 
 For a directory source, `baseUrl` is the public URL your files correspond to. For example, `content/pricing.md` with `baseUrl: 'https://your-site.example'` is cited as `https://your-site.example/pricing`.
 
+### No database: one file
+
+For a site of up to a few hundred pages, the index can be one JSON file next to your server. This needs no config and no API key:
+
+```bash
+npx chatcops ingest --crawl https://your-site.example --out chatcops-index.json
+npx chatcops search "How do I get started?" --file chatcops-index.json
+```
+
+See [an index in one file](/core/knowledge-base/#an-index-in-one-file) for connecting it to your bot. The rest of this page is for an index in a database, which only reads and embeds pages that changed.
+
 ### Node server with Postgres
 
 Start with [`@chatcops/store-postgres` setup](https://github.com/codercops/chatcops/tree/dev/packages/store-postgres#readme). It stores both vectors and the manifest (the record of which pages were indexed) in Postgres. Enable pgvector on your database.

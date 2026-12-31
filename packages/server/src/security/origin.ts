@@ -24,7 +24,7 @@ export function corsHeaders(origin: string | null, allowed: string[]): Record<st
 }
 
 function matchesEntry(origin: string, configured: string): boolean {
-  const normalized = configured.toLowerCase().replace(/\/+$/, '');
+  const normalized = configured.toLowerCase().replace(/(?<!\/)\/+$/, '');
   const separator = normalized.indexOf('://');
   if (separator === -1) return false;
 

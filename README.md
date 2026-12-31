@@ -6,9 +6,9 @@
 [![npm @chatcops/server](https://img.shields.io/npm/v/@chatcops/server?label=server)](https://www.npmjs.com/package/@chatcops/server)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-Universal, embeddable AI chatbot widget. Add an AI assistant to any website with a single `<script>` tag.
+An open source AI chat widget that answers visitors from your own pages, with links to them. Put one `<script>` tag on your site and run a small server with your own API key, on Node, Next.js, Vercel or Cloudflare Workers.
 
-Multi-provider (Claude, OpenAI, Gemini), lead capture, knowledge base, conversation persistence, analytics, and i18n.
+Try it on the [docs site](https://chat.codercops.com): the assistant there answers from the docs and links the page each answer came from.
 
 Starting a new site? [chatcops-starter](https://github.com/codercops/chatcops-starter) is a Next.js site with the widget and the server already set up. Deploy it to Vercel or Netlify in one click, or use it as a GitHub template.
 
@@ -49,28 +49,34 @@ app.use('/chat', chatcopsMiddleware({
 app.listen(3001);
 ```
 
-That's it. Your site now has an AI chat widget.
+That's a working chat. Next, let it [answer from your own pages](https://chat.codercops.com/getting-started/index-your-site/).
 
-## Features
+## What it does
 
-- **Multi-provider** - Claude, OpenAI, Gemini. Switch with one config change.
-- **Zero-dependency widget** - Shadow DOM isolated. The script tag loads a launcher under 5 kB gzipped, and the chat itself loads when it's opened.
-- **Streaming responses** - Real-time SSE streaming from all providers.
-- **Lead capture** - Built-in tool for capturing contact info, with webhook support.
-- **Knowledge base** - Feed text chunks or FAQ pairs for context-aware responses.
-- **Conversation persistence** - localStorage on client, pluggable stores on server.
-- **Analytics** - Track conversations, messages, and lead captures.
-- **i18n** - Ships in English with custom string overrides; the model replies in the visitor's language.
-- **Deployable anywhere** - Express, Vercel, Cloudflare Workers adapters included.
-- **Customizable** - Theme, branding, position, welcome messages, callbacks.
+- Answers from your site. `chatcops ingest` reads your sitemap, follows your links or takes a folder of Markdown, and the replies link to the pages they came from. See [Index your site](https://chat.codercops.com/getting-started/index-your-site/).
+- Works with Claude, OpenAI, Gemini and any OpenAI-compatible server, such as OpenRouter or Ollama. You switch in the config.
+- Stays small on your pages. The script tag loads a launcher under 5 kB gzipped, and the chat loads when someone opens it. It has no dependencies, and a Shadow DOM keeps your styles and the widget's apart.
+- Can be tested before launch. `chatcops test` asks your bot the questions in a YAML file and checks the answers, the sources and the tools it used, on your machine or in CI. See [Test before launch](https://chat.codercops.com/getting-started/test-before-launch/).
+- Has limits on by default: session tokens, a request limit, and budgets for replies and tokens. Allowed origins, a daily total and Cloudflare Turnstile are one option each. See [Security](https://chat.codercops.com/server/security/).
+- Captures leads with a built-in tool, a pre-chat form and signed webhooks.
+- Speaks 14 languages, including right to left ones, and replies in the visitor's language.
+- Tells visitors they're talking to an AI, works with a keyboard and a screen reader, and can wait for cookie consent.
 
 ## Packages
 
-| Package | Description |
+| Package | What it's for |
 |---------|-------------|
-| [`@chatcops/core`](./packages/core) | AI provider abstraction, tools, knowledge base, i18n |
-| [`@chatcops/widget`](./packages/widget) | Embeddable chat widget (IIFE + ESM) |
-| [`@chatcops/server`](./packages/server) | Server handler + Express/Vercel/Cloudflare adapters |
+| [`@chatcops/widget`](./packages/widget) | The chat widget, as a script tag or an ES module |
+| [`@chatcops/server`](./packages/server) | The server, with adapters for Express, Next.js, Vercel and Cloudflare Workers |
+| [`@chatcops/core`](./packages/core) | AI providers, tools, search and limits |
+| [`@chatcops/react`](./packages/react) | A `<ChatCops>` component and a `useChatCops()` hook |
+| [`@chatcops/cli`](./packages/cli) | The `chatcops` command: `ingest`, `search` and `test` |
+| [`@chatcops/ingest`](./packages/ingest) | Turns a site into a search index |
+| [`@chatcops/store-postgres`](./packages/store-postgres) | Conversations, limits and vectors in Postgres |
+| [`@chatcops/store-sqlite`](./packages/store-sqlite) | The same in one SQLite file, for a single server |
+| [`@chatcops/store-cloudflare`](./packages/store-cloudflare) | D1, KV, Durable Objects and Vectorize |
+| [`@chatcops/store-redis`](./packages/store-redis) | Redis and Upstash Redis |
+| [`@chatcops/store-upstash-vector`](./packages/store-upstash-vector) | Search with Upstash Vector |
 
 ## Architecture
 
@@ -158,6 +164,10 @@ pnpm test
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
+
+## Using ChatCops?
+
+If you run it on a site, [open an issue](https://github.com/codercops/chatcops/issues/new) with the address and we'll list it here. It helps other people decide, and it tells us what to fix first.
 
 ## Community
 

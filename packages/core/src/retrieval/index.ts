@@ -2,10 +2,19 @@ export type { Embedder, RetrievedChunk, RetrievalQuery, Retriever, Reranker } fr
 export {
   vectorRetriever,
   hybridRetriever,
+  keywordRetriever,
   reciprocalRankFusion,
   type VectorRetrieverOptions,
   type HybridRetrieverOptions,
+  type KeywordRetrieverOptions,
 } from './retrievers.js';
+export {
+  indexFileRetriever,
+  toIndexFile,
+  type IndexFile,
+  type IndexFileChunk,
+  type IndexFileRetrieverOptions,
+} from './index-file.js';
 export { retrievalQueryText } from './query.js';
 export {
   CitationParser,

@@ -130,9 +130,9 @@ describe('the simulate schema', () => {
   });
 
   it.each([
-    ['0', 'maxTurns: Number must be greater than or equal to 1'],
-    ['21', 'maxTurns: Number must be less than or equal to 20'],
-    ['2.5', 'maxTurns: Expected integer'],
+    ['0', 'maxTurns: Too small: expected number to be >=1'],
+    ['21', 'maxTurns: Too big: expected number to be <=20'],
+    ['2.5', 'maxTurns: Invalid input: expected int'],
   ])('rejects maxTurns %s', async (value, message) => {
     await fails(evals(test('bad', 'A visitor', '', 1).replace('maxTurns: 1', `maxTurns: ${value}`)), message);
   });
@@ -143,9 +143,9 @@ describe('the simulate schema', () => {
   });
 
   it('rejects a missing or empty persona, unknown keys, and a test-level expect without simulate', async () => {
-    await fails('version: 1\nname: x\ntests:\n  - name: t\n    simulate:\n      maxTurns: 3\n', 'persona: Required');
-    await fails(evals(test('empty', '""')), 'persona: String must contain at least 1 character');
-    await fails(evals(test('extra', 'A visitor', '      speed: fast\n')), "Unrecognized key(s) in object: 'speed'");
+    await fails('version: 1\nname: x\ntests:\n  - name: t\n    simulate:\n      maxTurns: 3\n', 'persona: Invalid input: expected string');
+    await fails(evals(test('empty', '""')), 'persona: Too small: expected string to have >=1 characters');
+    await fails(evals(test('extra', 'A visitor', '      speed: fast\n')), 'Unrecognized key: "speed"');
     await fails('version: 1\nname: x\ntests:\n  - name: t\n    turns:\n      - user: hi\n    expect:\n      - contains: x\n', 'a test-level `expect` belongs to `simulate`');
   });
 
