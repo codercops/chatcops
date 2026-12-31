@@ -5,8 +5,14 @@ import type { Embedder, Reranker, Retriever } from './types.js';
 
 /** The format this version writes, and the only one it reads. */
 const VERSION = 1;
-/** A read that hasn't finished by now has failed, so one stuck request can't block every later question. */
+/** A read that hasn't finished by now has failed. */
 const READ_TIMEOUT_MS = 15_000;
+/**
+ * How long a question waits for a read that another question started, before it
+ * reads the file itself. On Workers a request's work, timers included, stops
+ * when that request ends, so the other read may never finish or fail.
+ */
+const SHARED_READ_MS = 2_000;
 
 /** A whole search index as one JSON file: what `chatcops ingest --out` writes. */
 export interface IndexFile {
@@ -76,10 +82,13 @@ export function indexFileRetriever(options: IndexFileRetrieverOptions): Retrieve
   let current: Retriever | undefined;
   let loadedAt = 0;
   let first: Promise<Retriever> | undefined;
-  let refreshing = false;
+  /** When the last refresh began. It stops counting as running after `READ_TIMEOUT_MS`. */
+  let refreshingSince = -Infinity;
 
   const load = async () => {
-    const retriever = await fromFile(parse(await withTimeout(options.read())), options);
+    const content = await within(options.read(), READ_TIMEOUT_MS);
+    if (content === undefined) throw new Error(`Reading the index file took more than ${READ_TIMEOUT_MS / 1000} seconds.`);
+    const retriever = await fromFile(parse(content), options);
     current = retriever;
     loadedAt = Date.now();
     return retriever;
@@ -87,15 +96,21 @@ export function indexFileRetriever(options: IndexFileRetrieverOptions): Retrieve
 
   async function ready(): Promise<Retriever> {
     if (!current) {
-      first ??= load().finally(() => {
-        first = undefined;
-      });
-      return first;
+      const shared = first && (await within(first, SHARED_READ_MS));
+      if (shared) return shared;
+      const own = load();
+      first = own;
+      try {
+        return await own;
+      } finally {
+        if (first === own) first = undefined;
+      }
     }
-    if (options.refreshMs === undefined || refreshing || Date.now() - loadedAt < options.refreshMs) return current;
+    const now = Date.now();
+    if (options.refreshMs === undefined || now - loadedAt < options.refreshMs || now - refreshingSince < READ_TIMEOUT_MS) return current;
     // One question waits for the new file, others use the old copy meanwhile.
     // Waiting matters on Workers, where work left running after a response can be dropped.
-    refreshing = true;
+    refreshingSince = now;
     try {
       return await load();
     } catch (error) {
@@ -103,7 +118,7 @@ export function indexFileRetriever(options: IndexFileRetrieverOptions): Retrieve
       console.warn(`[chatcops] Couldn't read the index file again, still using the last copy: ${error instanceof Error ? error.message : String(error)}`);
       return current;
     } finally {
-      refreshing = false;
+      refreshingSince = -Infinity;
     }
   }
 
@@ -155,13 +170,14 @@ function parse(content: string | object): IndexFile {
   return file as IndexFile;
 }
 
-async function withTimeout<T>(work: Promise<T>): Promise<T> {
+/** What `work` gives, or undefined when that takes longer than `ms`. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Reading the index file took more than ${READ_TIMEOUT_MS / 1000} seconds.`)), READ_TIMEOUT_MS);
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), ms);
       }),
     ]);
   } finally {
