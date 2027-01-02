@@ -1,0 +1,33 @@
+{
+  "name": "chatcops-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "tsc && wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "@chatcops/core": "^1.5.0",
+    "@chatcops/server": "^1.4.0",
+    "@chatcops/store-cloudflare": "^0.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261001.0",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.146.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SITE_URL": {
+        "description": "The address of your docs, such as https://docs.example.com. The bot reads chatcops-index.json there, and only that site can show the chat."
+      },
+      "API_KEY": {
+        "description": "An API key from [OpenAI](https://platform.openai.com/api-keys), [Anthropic](https://platform.claude.com/settings/keys) or [Google AI Studio](https://aistudio.google.com/apikey)."
+      },
+      "DB": {
+        "description": "Keeps the conversations for 30 days, and counts replies for the daily limits."
+      }
+    }
+  }
+}

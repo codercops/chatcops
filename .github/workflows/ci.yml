@@ -101,6 +101,11 @@ jobs:
       - name: Public API snapshot
         run: pnpm api:check
 
+      # templates/cloudflare is outside the workspace, because the Deploy to
+      # Cloudflare button copies only that folder.
+      - name: Cloudflare template
+        run: pnpm template:check
+
       # Gzip budgets for the widget bundles are in .size-limit.json.
       - name: Widget size budget
         run: pnpm size
