@@ -4,7 +4,7 @@
 <!-- Corner ribbon wrapper -->
 <div class="ribbon-wrap" id="ribbon-wrap">
   <!-- The diagonal tape -->
-  <a class="ribbon" id="ribbon-tape" href="#" role="button" aria-label="Support this project">
+  <a class="ribbon" id="ribbon-tape" href="#" role="button" aria-label="Support this project" aria-haspopup="true" aria-expanded="false">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
     </svg>
@@ -26,7 +26,11 @@
 </div>
 
 <style>
+  /* Below 1340px the ribbon would cover the header's Get Started button,
+     so it only shows from the width where it clears the whole header.
+     The footer carries the same two support links below that width. */
   .ribbon-wrap {
+    display: none;
     position: fixed;
     top: 0;
     right: 0;
@@ -183,26 +187,16 @@
     border-color: rgba(0, 112, 186, 0.35);
   }
 
-  /* Mobile: smaller ribbon */
-  @media (max-width: 640px) {
+  @media (min-width: 1340px) {
     .ribbon-wrap {
-      width: 120px;
-      height: 120px;
+      display: block;
     }
+  }
 
-    .ribbon {
-      top: 20px;
-      right: -48px;
-      width: 170px;
-      font-size: 11px;
-      padding: 5px 0;
-    }
-
-    .ribbon-dropdown {
-      top: 72px;
-      right: 8px;
-      min-width: 170px;
-    }
+  .ribbon:focus-visible,
+  .ribbon-link:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 </style>
 
@@ -212,20 +206,25 @@
   var dropdown = document.getElementById('ribbon-dropdown');
   if (!tape || !dropdown) return;
 
+  function setOpen(open) {
+    dropdown.classList.toggle('is-open', open);
+    tape.setAttribute('aria-expanded', String(open));
+  }
+
   tape.addEventListener('click', function(e) {
     e.preventDefault();
     e.stopPropagation();
-    dropdown.classList.toggle('is-open');
+    setOpen(!dropdown.classList.contains('is-open'));
   });
 
   document.addEventListener('click', function(e) {
     if (!dropdown.contains(e.target)) {
-      dropdown.classList.remove('is-open');
+      setOpen(false);
     }
   });
 
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') dropdown.classList.remove('is-open');
+    if (e.key === 'Escape') setOpen(false);
   });
 })();
 </script>
