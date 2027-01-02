@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chatcops-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // The second flag lets the bot read a docs site that runs on the same Cloudflare account.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "SITE_URL": "https://docs.example.com"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "chatcops-bot", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "durable_objects": {
+    "bindings": [{ "name": "BOT", "class_name": "Bot" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Bot"] }],
+  "observability": { "enabled": true }
+}

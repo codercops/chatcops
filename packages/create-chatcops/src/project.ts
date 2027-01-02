@@ -94,7 +94,7 @@ export default {${embedder ? '\n  embedder,' : ''}
     },
     systemPrompt: \`You're the assistant on ${site.host}. Answer visitors' questions from the pages you're given.
 If the pages don't have the answer, say so instead of guessing. Keep answers short.
-Answer greetings in a sentence.\`,
+Answer in the language of the question. Don't start with a greeting, unless the visitor only says hello.\`,
     knowledge: [
       // Reads the file again after a minute, so a new index needs no restart.
       retrieverKnowledge(indexFileRetriever({ read: () => readFile(indexFile, 'utf8'), ${embedder ? 'embedder, ' : ''}refreshMs: 60_000 })),
