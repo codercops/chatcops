@@ -110,12 +110,14 @@ async function create(argv: string[], io: Io, steps: Steps): Promise<number> {
   for (const [name, content] of Object.entries(files)) await writeFile(join(dir, name), content, { flag: 'wx', mode: name === '.env' ? 0o600 : 0o666 });
 
   const folder = relative(io.cwd, dir) || '.';
-  const cd = folder === '.' ? '' : `cd ${folder.includes(' ') ? `"${folder}"` : folder} && `;
+  // One command per line: the PowerShell that comes with Windows has no `&&`.
+  const commands = (...lines: string[]) =>
+    [...(folder === '.' ? [] : [`cd ${folder.includes(' ') ? `"${folder}"` : folder}`]), ...lines].map((line) => `\n  ${line}`).join('');
   io.stdout.write(`\nCreated ${folder}. Installing its packages...\n`);
   try {
     await steps.install(dir);
   } catch (error) {
-    throw new SetupError(`${error instanceof Error ? error.message : String(error)}\n\nThe bot is in ${folder}. To go on: ${cd}npm install && npm run index && npm start`);
+    throw new SetupError(`${error instanceof Error ? error.message : String(error)}\n\nThe bot is in ${folder}. To go on:${commands('npm install', 'npm run index', 'npm start')}`);
   }
 
   io.stdout.write(`Reading ${site.host}, up to ${maxPages} pages...\n`);
@@ -123,7 +125,7 @@ async function create(argv: string[], io: Io, steps: Steps): Promise<number> {
   if (!index.written) {
     io.stderr.write(`${list(index.problems)}Found no text to answer from on ${site.href}.
 If the site builds its pages in the browser, there's nothing in them to read. Its sitemap or a folder of Markdown files may work:
-change ingest.sources in ${join(folder, 'chatcops.config.js')}, then: ${cd}npm run index && npm start\n`);
+change ingest.sources in ${join(folder, 'chatcops.config.js')}, then:${commands('npm run index', 'npm start')}\n`);
     return EXIT.problems;
   }
   io.stdout.write(`Read ${index.pages} page${index.pages === 1 ? '' : 's'}.${index.capped ? ' That was the limit: raise maxPages in chatcops.config.js for more.' : ''}\n`);
@@ -135,10 +137,10 @@ change ingest.sources in ${join(folder, 'chatcops.config.js')}, then: ${cd}npm r
   }
 
   if (!(values.start ?? io.interactive)) {
-    io.stdout.write(`\nReady. To start it: ${cd}npm start\n`);
+    io.stdout.write(`\nReady. To start it:${commands('npm start')}\n`);
     return EXIT.ok;
   }
-  io.stdout.write(`\nStarting it. Ctrl+C stops it, and this starts it again: ${cd}npm start\n`);
+  io.stdout.write(`\nStarting it. Ctrl+C stops it. To start it again:${commands('npm start')}\n\n`);
   return steps.start(dir, port, () => {
     if (values.open ?? io.interactive) steps.open(`http://localhost:${port}`);
   });

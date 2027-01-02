@@ -83,8 +83,9 @@ async function create(argv: string[], { env = {}, answers, steps = {} }: { env?:
 /** This workspace's packages instead of npm's. */
 async function link(dir: string): Promise<void> {
   mkdirSync(join(dir, 'node_modules/@chatcops'), { recursive: true });
-  for (const name of ['core', 'server', 'cli']) symlinkSync(join(packages, name), join(dir, 'node_modules/@chatcops', name));
-  symlinkSync(join(packages, 'create-chatcops/node_modules/express'), join(dir, 'node_modules/express'));
+  // Junctions, because Windows lets only administrators make other links. Elsewhere it's an ordinary link.
+  for (const name of ['core', 'server', 'cli']) symlinkSync(join(packages, name), join(dir, 'node_modules/@chatcops', name), 'junction');
+  symlinkSync(join(packages, 'create-chatcops/node_modules/express'), join(dir, 'node_modules/express'), 'junction');
 }
 
 async function unusedPort(): Promise<number> {
@@ -106,7 +107,7 @@ describe('create-chatcops', () => {
     expect(out).toContain('Read 2 pages.');
     // A broken link is told, and doesn't stop it.
     expect(out).toContain(`${site.url}/gone: HTTP 404`);
-    expect(out).toContain('Ready. To start it: cd chatcops-bot && npm start');
+    expect(out).toContain('Ready. To start it:\n  cd chatcops-bot\n  npm start\n');
 
     expect(read('.env')).toMatch(/^PORT=30\d\d$/m);
     const port = await unusedPort();
@@ -224,7 +225,7 @@ describe('create-chatcops', () => {
     const { code, err } = await create([site.url, ...service()], { env: { LLM_API_KEY: KEY } });
     expect(code).toBe(1);
     expect(err).toContain('Found no text to answer from');
-    expect(err).toContain('cd chatcops-bot && npm run index && npm start');
+    expect(err).toContain('then:\n  cd chatcops-bot\n  npm run index\n  npm start\n');
     expect(existsSync(join(work, 'chatcops-bot/chatcops-index.json'))).toBe(false);
   });
 
@@ -235,7 +236,7 @@ describe('create-chatcops', () => {
     });
     expect(code).toBe(2);
     expect(err).toContain('no network');
-    expect(err).toContain('cd chatcops-bot && npm install && npm run index && npm start');
+    expect(err).toContain('To go on:\n  cd chatcops-bot\n  npm install\n  npm run index\n  npm start\n');
   });
 
   it('leaves a folder with files in it alone, before asking anything', async () => {

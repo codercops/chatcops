@@ -46,8 +46,11 @@ In a script, or run by a coding agent, nothing is asked. The key comes from `OPE
 
 ```bash
 OPENAI_API_KEY=... npx create-chatcops https://your-site.example
-cd chatcops-bot && npm start
+cd chatcops-bot
+npm start
 ```
+
+In PowerShell, set the key first with `$env:OPENAI_API_KEY="..."`.
 
 There's no option for the key, because it would stay in your shell's history.
 
