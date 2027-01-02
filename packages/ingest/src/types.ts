@@ -8,7 +8,12 @@ export type IngestSource =
   /** Local `.md`, `.mdx` and `.html` files, published under `baseUrl`. */
   | { type: 'directory'; path: string; baseUrl: string }
   /** Crawl a site starting at `url`, following same-origin links. */
-  | { type: 'crawl'; url: string; maxDepth?: number; maxPages?: number };
+  | { type: 'crawl'; url: string; maxDepth?: number; maxPages?: number }
+  /**
+   * Pages you already have as HTML, such as in a site generator's build. `selector`
+   * picks a page's content, as `selectors` does by URL.
+   */
+  | { type: 'pages'; pages: Array<{ url: string; html: string; selector?: string }> };
 
 export interface IngestConfig {
   /** Names the index, so a new one can be built next to the old. Default `default`. */
@@ -74,8 +79,10 @@ export interface DiscoveredPage {
   url: string;
   /** For directory sources: the file to read instead of fetching. */
   file?: string;
-  /** For crawl sources: the HTML already fetched during discovery, so extraction doesn't fetch again. */
+  /** For crawl and pages sources: the HTML, so extraction doesn't fetch it. */
   html?: string;
+  /** For pages sources: where the content is. */
+  selector?: string;
 }
 
 export interface ExtractedDoc {

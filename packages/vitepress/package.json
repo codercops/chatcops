@@ -1,0 +1,65 @@
+{
+  "name": "@chatcops/vitepress",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Add an AI chat to a VitePress site that answers from its pages",
+  "keywords": [
+    "chatcops",
+    "vitepress",
+    "vitepress-plugin",
+    "chatbot",
+    "ask-ai",
+    "docs"
+  ],
+  "homepage": "https://chat.codercops.com",
+  "bugs": "https://github.com/codercops/chatcops/issues",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codercops/chatcops.git",
+    "directory": "packages/vitepress"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "peerDependencies": {
+    "vitepress": "^1.0.0 || ^2.0.0-alpha.0"
+  },
+  "dependencies": {
+    "@chatcops/core": "workspace:^",
+    "@chatcops/ingest": "workspace:^",
+    "@chatcops/widget": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.7.0",
+    "vite": "^6.4.5",
+    "vitepress": "^1.6.4",
+    "vitest": "^4.1.11",
+    "vue": "^3.5.0"
+  }
+}

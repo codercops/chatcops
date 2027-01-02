@@ -26,6 +26,8 @@ const INVISIBLE = [
   '[style*="display: none"]',
   '[style*="visibility:hidden"]',
   '[style*="visibility: hidden"]',
+  // The language in the corner of a code block (VitePress).
+  'div[class*="language-"] > .lang',
 ].join(',');
 
 /** Page chrome, dropped when Readability can't find the article. */
@@ -36,6 +38,8 @@ turndown.use(gfm);
 // Images and link targets are noise for search; the link text stays.
 turndown.addRule('no-images', { filter: 'img', replacement: () => '' });
 turndown.addRule('link-text', { filter: 'a', replacement: (content) => content });
+// The names of tabs, which are next to each other without a space.
+turndown.addRule('labels', { filter: 'label', replacement: (content) => `${content} ` });
 
 const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 /** Marks a heading while it's converted. A private character, so no text has it. */

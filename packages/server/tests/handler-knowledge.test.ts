@@ -65,6 +65,17 @@ describe('knowledge in the server', () => {
     expect(queries[1].signal).toBeUndefined();
   });
 
+  it("passes the chat's language, unless it isn't one", async () => {
+    const { source, queries } = retrieving([]);
+    const provider = scriptedProvider([textStep('ok'), textStep('ok')]);
+    const { handleChat, cleanup } = createChatHandler({ allowAnonymous: true, provider, systemPrompt: 'Be brief.', knowledge: [source] });
+    await drain(handleChat({ conversationId: 'k5', message: 'Como gero um sitemap?', locale: 'pt-BR' }));
+    await drain(handleChat({ conversationId: 'k6', message: 'How do I deploy?', locale: 'e n' }));
+    cleanup();
+
+    expect(queries.map(({ locale }) => locale)).toEqual(['pt-BR', undefined]);
+  });
+
   it('drops a chunk two sources both return, and keeps getContext sources working beside them', async () => {
     const first = retrieving([chunk('same', 'Shared chunk'), chunk('one', 'Only in the first')]);
     const second = retrieving([chunk('same', 'Shared chunk')]);
