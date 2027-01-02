@@ -12,6 +12,11 @@ describe('configFromScript', () => {
     expect(configFromScript(script({ mode: 'inline' }))).toBeUndefined();
   });
 
+  it('leaves the launcher out only for data-launcher="false"', () => {
+    const launcher = (value: string) => configFromScript(script({ apiUrl: '/chat', launcher: value }))?.launcher;
+    expect(['false', 'true', '', 'no'].map(launcher)).toEqual([false, undefined, undefined, undefined]);
+  });
+
   it('reads every data attribute the widget takes', () => {
     expect(
       configFromScript(

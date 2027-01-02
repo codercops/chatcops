@@ -107,6 +107,28 @@ ChatCops.init({
 });
 ```
 
+### Your own button
+
+If your site already has a place for the chat, such as an "Ask AI" button in the header, leave out the round button in the corner with `launcher: false`, or `data-launcher="false"` on the script tag. Your button opens the chat with `ChatCops.open()`:
+
+```html
+<header>
+  <a href="/">Acme docs</a>
+  <button type="button" id="ask-ai" aria-haspopup="dialog">Ask AI</button>
+</header>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js"
+  data-api-url="https://your-api.com/chat"
+  data-launcher="false"
+></script>
+<script>
+  document.getElementById('ask-ai').addEventListener('click', () => ChatCops.open());
+</script>
+```
+
+The chat opens in the same corner, and fills the screen on a phone. Closing it, with its own close button or Escape, gives the focus back to your button. There's no welcome bubble and no count of unread replies, since both belong to the round button. Nothing of the chat loads until your button is used.
+
 ### Inline Mode
 
 ```typescript
@@ -280,6 +302,7 @@ interface WidgetConfig {
 
   // Display mode
   mode?: 'popup' | 'inline';       // Default: 'popup'
+  launcher?: boolean;              // Popup mode only. false leaves out the round button and the welcome bubble, default: true
   container?: string | HTMLElement; // Required when mode is 'inline'
   siteId?: string;                 // Names the saved conversation; set one per widget when a page has several
 
@@ -356,6 +379,7 @@ See the [pre-chat form guide](/widget/pre-chat-form) for field behavior, validat
 |-----------|-----------|-------------|
 | `data-api-url` | `apiUrl` | API endpoint URL (required) |
 | `data-mode` | `mode` | `'popup'` or `'inline'` (default: `'popup'`; invalid values are ignored) |
+| `data-launcher` | `launcher` | `"false"` leaves out the round button, for [your own button](#your-own-button) |
 | `data-container` | `container` | CSS selector for inline container |
 | `data-theme-mode` | `theme.mode` | `'light'`, `'dark'` or `'auto'` (default: `'auto'`; invalid values are ignored) |
 | `data-accent` | `theme.accent` | Primary accent color |

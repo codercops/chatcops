@@ -230,10 +230,11 @@ export function createLoader(
         void mount();
         return;
       }
-      showLauncher(current);
+      const launcher = current.launcher !== false;
+      if (launcher) showLauncher(current);
       const autoOpen = current.autoOpen === true ? 0 : timerDelay(current.autoOpen);
       if (autoOpen !== undefined) timers.push(setTimeout(() => api.open(), autoOpen));
-      if (current.welcomeBubble) {
+      if (launcher && current.welcomeBubble) {
         // The chat loads when the bubble is due, and shows it right away.
         const bubble = current.welcomeBubble;
         timers.push(setTimeout(() => void mount({ welcomeBubble: { ...bubble, delay: 0 } }), timerDelay(bubble.delay) ?? DEFAULT_BUBBLE_DELAY));

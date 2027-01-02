@@ -61,6 +61,12 @@ export interface WidgetConfig {
   userToken?: UserToken;
   mode?: 'popup' | 'inline';
   /**
+   * The round chat button in the corner, with its welcome bubble. `false`
+   * leaves it out (popup mode), and your own button opens the chat with
+   * `ChatCops.open()`. Default true.
+   */
+  launcher?: boolean;
+  /**
    * Names this widget's saved conversation. Set a different one on each widget
    * when a page has more than one. Without it a single widget uses the default
    * storage, and a second widget on the page is given its own automatically.
@@ -208,6 +214,8 @@ export class Widget {
   private containerEl?: HTMLElement;
   private autoOpenTimer?: ReturnType<typeof setTimeout>;
   private unreadReplies = 0;
+  /** Without a launcher, where the focus goes back to when the chat closes: your button. */
+  private openedFrom?: HTMLElement | null;
   private savedOverflow?: { value: string; priority: string };
   /** The visitor accepted functional cookies, or the site doesn't wait for them. */
   private consented: boolean;
@@ -271,7 +279,7 @@ export class Widget {
     const position = this.config.theme?.position ?? 'bottom-right';
 
     // FAB — popup mode only
-    if (!this.isInline) {
+    if (!this.isInline && this.config.launcher !== false) {
       this.fab = new FAB(this.shadow, {
         position,
         openLabel: this.locale.openChat,
@@ -329,7 +337,7 @@ export class Widget {
 
   /** The welcome bubble (popup mode), once storage may be used for its "shown" flag. */
   private createBubble(): void {
-    if (this.isInline || this.bubble || !this.config.welcomeBubble) return;
+    if (!this.fab || this.bubble || !this.config.welcomeBubble) return;
     this.bubble = new WelcomeBubble(this.shadow, {
       text: this.config.welcomeBubble.text || this.locale.welcomeBubbleDefault,
       delay: this.config.welcomeBubble.delay,
@@ -423,6 +431,7 @@ export class Widget {
   }
 
   open(): void {
+    if (!this.panel.isVisible) this.openedFrom = document.activeElement as HTMLElement | null;
     this.unreadReplies = 0;
     this.hydrate();
     this.panel.show();
@@ -441,7 +450,7 @@ export class Widget {
     this.panel.hide();
     if (!this.isInline) {
       this.fab?.setOpen(false);
-      if (hadFocus) this.fab?.focus();
+      if (hadFocus) (this.fab ?? this.openedFrom)?.focus();
     }
     this.restoreScroll();
     this.config.onClose?.();
