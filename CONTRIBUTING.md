@@ -157,7 +157,7 @@ flowchart LR
 
 3. The **Release** workflow runs on every push to `production`:
    - It builds, typechecks and tests everything.
-   - If there are unreleased changesets, the Changesets action opens a **"chore: version packages"** PR on `production` that bumps versions and updates changelogs.
+   - If there are unreleased changesets, the Changesets action opens a **"chore: version packages"** PR on `production` that bumps versions and updates changelogs. Merge it once its checks are green.
    - Merging that PR runs the workflow again, which **publishes to npm** through OIDC trusted publishing.
 
 4. After a publish, `dev` has to catch up with the version commit on `production`. The workflow opens a **"sync: production into dev"** PR when the release bot is set up (below). Merge it with a merge commit, not a squash. Without the bot, the job summary shows the command to run instead:
@@ -171,7 +171,7 @@ flowchart LR
 
 #### Setting up the release bot (maintainers, once)
 
-The sync PR has to be opened by a GitHub App: `dev` requires CI to pass, and a PR opened with the workflow's own `GITHUB_TOKEN` doesn't trigger CI.
+The version PR and the sync PR have to be opened by a GitHub App. `production` and `dev` require CI to pass, and on a PR opened with the workflow's own `GITHUB_TOKEN`, CI waits for a maintainer to approve it. Merging before that means the PR was never checked.
 
 1. In the organization settings, open **Developer settings > GitHub Apps > New GitHub App**. Any name works (ours is `chatcops-release-bot`). Turn off the webhook. GitHub asks you to confirm your identity first.
 2. Under **Repository permissions**, give it **Contents: Read and write** and **Pull requests: Read and write**. Nothing else.
@@ -182,7 +182,7 @@ The sync PR has to be opened by a GitHub App: `dev` requires CI to pass, and a P
    gh secret set RELEASE_BOT_PRIVATE_KEY -R codercops/chatcops < path/to/key.pem
    ```
 
-The next publish opens the sync PR on its own.
+From the next release on, CI runs on the version PR, and the sync PR opens on its own.
 
 ## Widget development
 
