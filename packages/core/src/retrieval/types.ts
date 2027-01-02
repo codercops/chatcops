@@ -34,6 +34,8 @@ export interface RetrievalQuery {
   filter?: MetadataFilter;
   /** The conversation before `text`, oldest first, for follow-up questions. */
   history?: ChatMessage[];
+  /** The language the chat is in, such as `pt-BR`, for a site with pages in several. */
+  locale?: string;
   signal?: AbortSignal;
   /**
    * Asks the bot's model something short, for a retriever that searches better

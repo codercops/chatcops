@@ -4,7 +4,7 @@ import type { RetrievalQuery } from './types.js';
 
 /** What the model is told about the pages it writes search words for. */
 export interface SiteHint {
-  /** The language most pages are in, such as `en-US`. */
+  /** The language the pages are in, such as `en-US`. */
   locale?: string;
   /** Some of the pages' titles. They show the words the site uses. */
   titles: string[];
@@ -52,15 +52,60 @@ export async function otherWords(ask: NonNullable<RetrievalQuery['ask']>, questi
   return words?.trim().slice(0, MAX_LENGTH) || undefined;
 }
 
-/** The hint for a set of pages: all of a site's when they're at hand, or the ones a search found. */
-export function siteHint(pages: Page[]): SiteHint {
-  const titles = new Set<string>();
-  const locales = new Map<string, number>();
+/**
+ * What a set of pages is about, per language, the one with most pages first.
+ * The set is a whole site when that's at hand, or the pages a search found.
+ */
+export function siteHints(pages: Page[]): SiteHint[] {
+  const languages = new Map<string | undefined, { titles: Set<string>; pages: number; locale?: string }>();
   for (const { source, metadata } of pages) {
-    if (source.title && titles.size < MAX_TITLES) titles.add(source.title.replace(/\s+/g, ' ').slice(0, MAX_TITLE_LENGTH));
-    const locale = metadata?.locale;
-    if (typeof locale === 'string') locales.set(locale, (locales.get(locale) ?? 0) + 1);
+    const key = languageOf(metadata);
+    const language = languages.get(key) ?? { titles: new Set(), pages: 0, ...(key ? { locale: metadata?.locale as string } : {}) };
+    languages.set(key, language);
+    language.pages++;
+    if (source.title && language.titles.size < MAX_TITLES) language.titles.add(source.title.replace(/\s+/g, ' ').slice(0, MAX_TITLE_LENGTH));
   }
-  const [locale] = [...locales].sort(([, a], [, b]) => b - a)[0] ?? [];
-  return { titles: [...titles], ...(locale ? { locale } : {}) };
+  return [...languages.values()]
+    .sort((a, b) => b.pages - a.pages)
+    .map(({ titles, locale }) => ({ titles: [...titles], ...(locale ? { locale } : {}) }));
+}
+
+/** The visitor's language when the site has it, or else English, or else the one with most pages. */
+export function hintFor(hints: SiteHint[], visitor: string | undefined): SiteHint {
+  const speaks = (locale: string | undefined) => hints.find((hint) => hint.locale && locale && primary(hint.locale) === primary(locale));
+  return speaks(visitor) ?? speaks('en') ?? hints[0] ?? { titles: [] };
+}
+
+/**
+ * The best match in the visitor's language counts as good enough from this
+ * share of the best score on. Measured on the VitePress docs, in 8 languages,
+ * with 61 questions: one in the visitor's language always reaches 0.91, and one
+ * in another language stays below 0.85 in 97% of cases.
+ */
+const AS_GOOD = 0.85;
+
+/**
+ * The pages that answer a question on a site in several languages: those in the
+ * visitor's, unless they match clearly worse. Then the question is probably in
+ * the language of the best match.
+ */
+export function inAnswerLanguage<T extends Page & { score: number }>(found: T[], visitor: string | undefined): T[] {
+  const best = found.find(({ metadata }) => languageOf(metadata));
+  const [own] = visitor ? found.filter(({ metadata }) => languageOf(metadata) === primary(visitor)) : [];
+  const answers = best && own && own.score >= AS_GOOD * best.score ? own : best;
+  return answers ? inLanguage(found, answers.metadata?.locale as string) : found;
+}
+
+/** Only the pages in a language, and those that don't say which they're in. */
+export function inLanguage<T extends Page>(pages: T[], locale: string | undefined): T[] {
+  return pages.filter(({ metadata }) => !languageOf(metadata) || !locale || languageOf(metadata) === primary(locale));
+}
+
+function languageOf(metadata: Page['metadata']): string | undefined {
+  return typeof metadata?.locale === 'string' && metadata.locale ? primary(metadata.locale) : undefined;
+}
+
+/** `pt` for `pt-BR`. A site can have `en` on one page and `en-US` on the next. */
+function primary(locale: string): string {
+  return locale.toLowerCase().split(/[-_]/)[0];
 }

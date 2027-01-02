@@ -1,7 +1,7 @@
 import { memoryVectors } from '../storage/memory-vectors.js';
 import type { MetadataValue, VectorRecord, VectorSource } from '../storage/types.js';
 import { hybridRetriever, keywordRetrieverFor } from './retrievers.js';
-import { siteHint } from './search-words.js';
+import { siteHints } from './search-words.js';
 import type { Embedder, Reranker, Retriever } from './types.js';
 
 /** The format this version writes, and the only one it reads. */
@@ -141,7 +141,7 @@ async function fromFile(file: IndexFile, { embedder, candidates, reranker, askMo
   }
   const store = memoryVectors({ dimensions: file.dimensions, maxRecords: Math.max(1, file.chunks.length) });
   await store.upsert(file.chunks.map(({ vector, ...chunk }) => ({ ...chunk, vector: vector === undefined ? new Float32Array(0) : decodeVector(vector) })));
-  return embedder ? hybridRetriever({ store, embedder, candidates, reranker }) : keywordRetrieverFor({ store, candidates, reranker, askModel }, siteHint(file.chunks));
+  return embedder ? hybridRetriever({ store, embedder, candidates, reranker }) : keywordRetrieverFor({ store, candidates, reranker, askModel }, siteHints(file.chunks));
 }
 
 /** The file's contents, checked, so a wrong or damaged file says so instead of failing on a question. */

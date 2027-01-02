@@ -123,3 +123,61 @@ describe('search words from the model', () => {
     expect(keywordQuery.mock.calls[1][0].text.length).toBeLessThanOrEqual(300);
   });
 });
+
+describe('a site in several languages', () => {
+  const SITE = [
+    page('deploy', 'Deploy', 'Set cleanUrls and deploy to GitHub Pages with a workflow.', 'en-US'),
+    page('sitemap', 'Sitemap', 'Set sitemap.hostname to generate a sitemap.', 'en-US'),
+    page('pt/deploy', 'Deploy', 'Configure cleanUrls e publique no GitHub Pages com workflow.', 'pt-BR'),
+    page('pt/sitemap', 'Sitemap', 'Defina sitemap.hostname para gerar um sitemap.', 'pt-BR'),
+    page('ja/deploy', 'デプロイ', 'cleanUrls を設定し、GitHub Pages にデプロイします。', 'ja'),
+    page('ja/sitemap', 'サイトマップ', 'sitemap.hostname を設定するとサイトマップを生成します。', 'ja'),
+  ];
+  const locales = (chunks: Array<{ metadata?: Record<string, unknown> }>) => [...new Set(chunks.map(({ metadata }) => metadata?.locale))];
+  const retrievers = async () => [
+    keywordRetriever({ store: await store(SITE) }),
+    indexFileRetriever({ read: async () => toIndexFile(SITE) }),
+  ];
+
+  it("finds pages in the visitor's language for words that are in every language", async () => {
+    for (const retriever of await retrievers()) {
+      for (const [locale, pages] of [['en-US', 'en-US'], ['pt', 'pt-BR'], ['JA', 'ja']]) {
+        const found = await retriever.retrieve({ text: 'cleanUrls GitHub Pages', locale });
+        expect(locales(found)).toEqual([pages]);
+      }
+    }
+  });
+
+  it('counts en and en-US as one language', async () => {
+    const pages = [...SITE, page('blog', 'Blog', 'How we moved to GitHub Pages and cleanUrls.', 'en')];
+    const found = await keywordRetriever({ store: await store(pages) }).retrieve({ text: 'cleanUrls GitHub Pages', locale: 'en-GB' });
+    expect(ids(found).sort()).toEqual(['blog', 'deploy']);
+  });
+
+  it("finds pages in the question's language when it isn't the visitor's", async () => {
+    for (const retriever of await retrievers()) {
+      const found = await retriever.retrieve({ text: 'Como gerar um sitemap para o site?', locale: 'en-US' });
+      expect(locales(found)).toEqual(['pt-BR']);
+    }
+  });
+
+  it('searches the English pages for a language the site lacks, with words from the model', async () => {
+    for (const retriever of await retrievers()) {
+      const ask = answers('generate sitemap hostname');
+      const found = await retriever.retrieve({ text: 'Wie erstelle ich eine Seitenübersicht für GitHub?', locale: 'de', ask });
+      expect(ask.mock.calls[0][0].instructions).toContain('The pages are in en-US. Some of their titles:');
+      expect(locales(found)).toEqual(['en-US']);
+      expect(ids(found)).toContain('sitemap');
+    }
+  });
+
+  it("asks for words in the visitor's language, and keeps pages that don't say theirs", async () => {
+    const { metadata: _, ...unknown } = page('faq', 'FAQ', 'GitHub Pages is free.');
+    const retriever = keywordRetriever({ store: await store([...SITE, unknown]) });
+    const ask = answers('publicar workflow');
+    const found = await retriever.retrieve({ text: 'Where does GitHub host my finished thing?', locale: 'pt-BR', ask });
+    expect(ask.mock.calls[0][0].instructions).toContain('The pages are in pt-BR.');
+    expect(ids(found)).toEqual(expect.arrayContaining(['pt/deploy', 'faq']));
+    expect(ids(found)).not.toContain('deploy');
+  });
+});

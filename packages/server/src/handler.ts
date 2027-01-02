@@ -362,6 +362,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     // same on every request and providers can cache it. Everything that
     // changes per request goes in the context after it.
     const context: string[] = [];
+    const locale = req.locale && isLocaleTag(req.locale) ? req.locale : undefined;
     let sources: RetrievedChunk[] = [];
     const retrieving = config.knowledge?.some((source) => source.retrieve) ?? false;
     const guard = guardFor(user?.tier);
@@ -378,7 +379,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
           usedBefore.outputTokens += usage.outputTokens;
         },
       });
-      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), { signal, ask });
+      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), { signal, ask, locale });
       if (found.context) context.push(found.context);
       sources = found.sources;
     }
@@ -388,8 +389,8 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     const visitorContext = buildVisitorContext({ pageContext: req.pageContext, userData });
     if (visitorContext) context.push(VISITOR_CONTEXT_INSTRUCTION);
 
-    if (req.locale && isLocaleTag(req.locale)) {
-      context.push(`Reply in the visitor's language. Their browser locale is ${req.locale}.`);
+    if (locale) {
+      context.push(`Reply in the visitor's language. Their browser locale is ${locale}.`);
     }
 
     // The history the model sees, trimmed to the token budget
