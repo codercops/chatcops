@@ -16,14 +16,13 @@ export const prerender = false;
 // With the CHATCOPS_SESSION_SECRET secret, the chat needs session tokens.
 let chat: ReturnType<typeof chatcopsCloudflareHandler> | undefined;
 function getChat() {
-  chat ??= chatcopsCloudflareHandler({
-    provider: {
-      type: 'openai',
-      apiKey: getSecret('OPENAI_API_KEY') ?? '',
-    },
+  if (chat) return chat;
+  const apiKey = getSecret('OPENAI_API_KEY') ?? '';
+  const created = chatcopsCloudflareHandler({
+    provider: { type: 'openai', apiKey },
     systemPrompt: docsBotSystemPrompt,
     // The docs pages, so answers cite the page they come from, then the FAQ.
-    knowledge: [docsKnowledge(readAsset, getSecret('OPENAI_API_KEY') ?? ''), docsBotFaq],
+    knowledge: [docsKnowledge(readDocsIndex, apiKey), docsBotFaq],
     allowedOrigins: [
       'https://chat.codercops.com',
       ...(import.meta.env.DEV ? ['http://localhost:4321'] : []),
@@ -39,21 +38,26 @@ function getChat() {
     // resets at midnight UTC). The per-IP cap of about 100 answers is far
     // more than one reader needs, and it keeps one script from using up the
     // day for everyone, which the 2M-token default per IP would allow.
+    // Replies are capped too: they're counted when they start, whatever
+    // happens to them after.
     budgets: {
-      globalPerDay: { tokens: 5_000_000 },
-      perIpPerDay: { tokens: 250_000 },
+      globalPerDay: { tokens: 5_000_000, messages: 2_000 },
+      perIpPerDay: { tokens: 250_000, messages: 100 },
     },
     ...storageOptions(),
   });
-  return chat;
+  // Without its key the bot can't answer, so that one isn't kept: the next
+  // request looks for the key again.
+  if (apiKey) chat = created;
+  return created;
 }
 
-/** A file of the docs index (public/docs-index/), from the Worker's static assets. */
-async function readAsset(name: string): Promise<ArrayBuffer> {
+/** The docs index (public/docs-index.json), from the Worker's static assets. */
+async function readDocsIndex(): Promise<string> {
   const assets = (env as { ASSETS: { fetch(request: Request): Promise<Response> } }).ASSETS;
-  const response = await assets.fetch(new Request(`https://assets.local/docs-index/${name}`));
-  if (!response.ok) throw new Error(`The docs index file ${name} is missing (HTTP ${response.status}).`);
-  return response.arrayBuffer();
+  const response = await assets.fetch(new Request('https://assets.local/docs-index.json'));
+  if (!response.ok) throw new Error(`The docs index is missing (HTTP ${response.status}).`);
+  return response.text();
 }
 
 function storageOptions() {

@@ -1,4 +1,5 @@
-export { ingest, chunkId, manifestKeys, DEFAULT_USER_AGENT } from './ingest.js';
+export { ingest, chunkId, manifestKeys, DEFAULT_USER_AGENT, NO_EMBEDDER } from './ingest.js';
+export { buildIndexFile, type IndexFileConfig } from './index-file.js';
 export { discover, globToRegExp, normalizeUrl, type Discovery, type DiscoverOptions } from './discover.js';
 export { extractHtml, extractMarkdown } from './extract.js';
 export { chunkDoc, estimateTokens, type ChunkOptions } from './chunk.js';

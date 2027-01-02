@@ -92,6 +92,7 @@ export type {
   Embedder,
   RetrievedChunk,
   RetrievalQuery,
+  ModelRequest,
   Retriever,
   Reranker,
   OpenAIEmbedderOptions,
@@ -105,6 +106,10 @@ export type {
   RetrieverKnowledgeOptions,
   VectorRetrieverOptions,
   HybridRetrieverOptions,
+  KeywordRetrieverOptions,
+  IndexFile,
+  IndexFileChunk,
+  IndexFileRetrieverOptions,
 } from './retrieval/index.js';
 export {
   openaiEmbedder,
@@ -120,6 +125,9 @@ export {
   SOURCES_INSTRUCTION,
   vectorRetriever,
   hybridRetriever,
+  keywordRetriever,
+  indexFileRetriever,
+  toIndexFile,
   reciprocalRankFusion,
   retrievalQueryText,
   CitationParser,

@@ -9,7 +9,7 @@ export default defineConfig({
       // Source files only, so a README or stylesheet in src isn't parsed as code.
       include: ['packages/*/src/**/*.ts'],
       // Sample apps, and the two-line command entry points (their logic is in cli.ts).
-      exclude: ['packages/server/src/examples/**', 'packages/store-*/src/bin.ts'],
+      exclude: ['packages/server/src/examples/**', 'packages/store-*/src/bin.ts', 'packages/create-chatcops/src/bin.ts'],
       reporter: ['text', 'lcov'],
       // Measured coverage rounded down to the nearest 5 (Oct 2026), so CI fails
       // if coverage drops. Raise these when coverage goes up.
@@ -20,6 +20,7 @@ export default defineConfig({
         'packages/ingest/src/**': { lines: 85, branches: 80 },
         'packages/cli/src/**': { lines: 85, branches: 80 },
         'packages/react/src/**': { lines: 85, branches: 80 },
+        'packages/create-chatcops/src/**': { lines: 90, branches: 80 },
         // Store packages start strict: the conformance suite covers most paths.
         // It needs the databases CI runs, so locally (where those tests skip
         // without CHATCOPS_TEST_* set) the store floor only applies in CI.

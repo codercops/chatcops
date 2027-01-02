@@ -1,5 +1,35 @@
 # @chatcops/cli
 
+## 0.5.1
+
+### Patch Changes
+
+- e83cfc9: The README says to run `npx @chatcops/cli`, which works without installing anything first. `npx chatcops` only works in a project that has `@chatcops/cli` installed.
+- Updated dependencies [34870c4]
+- Updated dependencies [543ced1]
+  - @chatcops/core@1.4.0
+  - @chatcops/server@1.3.1
+
+## 0.5.0
+
+### Minor Changes
+
+- 5766dcd: Keep a search index in one JSON file instead of a database. `chatcops ingest --crawl <url> --out chatcops-index.json` writes it with no config file or API key, `chatcops search --file` reads it, and `indexFileRetriever({ read })` searches it in memory on Node, Vercel or Workers. With `refreshMs` it picks up a new file without a restart. In code, `buildIndexFile()` from `@chatcops/ingest` builds one.
+- 3959c0f: Answer from your pages without an embedding model. `keywordRetriever({ store })` searches an index by words only, so a bot on Claude needs no second API key. Leave out the `embedder` and use `memoryVectors({ dimensions: 0 })` to build an index without embeddings with `ingest()` or `chatcops ingest`, and `chatcops search` can read it. It misses pages that say the same thing in other words or another language, so `hybridRetriever` stays the better choice when you can embed. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings.
+
+### Patch Changes
+
+- 262507c: Move to zod 4.6, which fixes a memory exhaustion bug in zod 3 that `npm audit` reports. Chat requests are checked by the same rules. If you use `chatRequestSchema` from `@chatcops/server` or pass your own error to `describeInvalidRequest`, your project needs zod 4 too. Error messages from `chatcops test` for a bad fixture are worded differently.
+- Updated dependencies [5766dcd]
+- Updated dependencies [48402e5]
+- Updated dependencies [c4fa623]
+- Updated dependencies [3959c0f]
+- Updated dependencies [61d0e22]
+- Updated dependencies [262507c]
+  - @chatcops/core@1.3.0
+  - @chatcops/ingest@0.4.0
+  - @chatcops/server@1.3.0
+
 ## 0.4.1
 
 ### Patch Changes

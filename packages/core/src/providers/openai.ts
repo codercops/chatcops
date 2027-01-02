@@ -225,7 +225,7 @@ export class OpenAIProvider implements AIProvider {
         warnOnce(
           this.logger,
           `openai-stream-options-${this.model}`,
-          "The server doesn't accept `stream_options`, so token usage isn't reported for this provider."
+          "The server doesn't accept `stream_options`, so token usage isn't reported for this provider. Budgets count an estimate."
         );
       }
     }

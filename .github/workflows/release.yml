@@ -14,14 +14,28 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      # On a PR opened or updated with GITHUB_TOKEN, CI waits for someone to approve
+      # it. The version PR and the sync PR both need CI, so they use a token from the
+      # release bot GitHub App when it's set up (CONTRIBUTING.md, "Releasing to
+      # production").
+      - name: Get a release bot token
+        id: bot-token
+        if: vars.RELEASE_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The changesets step pushes the version branch with this token.
+          token: ${{ steps.bot-token.outputs.token || github.token }}
           # The dev sync step compares dev with production.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -46,26 +60,15 @@ jobs:
 
       - name: Create Release PR or Publish
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           publish: pnpm changeset publish
           title: 'chore: version packages'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
 
       # After a publish, dev has to catch up with production (the version commit).
-      # dev requires CI, and a PR opened with GITHUB_TOKEN doesn't trigger CI, so the
-      # sync PR is opened with a token from the release bot GitHub App when it's set
-      # up (CONTRIBUTING.md, "Releasing to production"). Without it, the job summary
-      # says what to run.
-      - name: Get a release bot token
-        id: bot-token
-        if: steps.changesets.outputs.published == 'true' && vars.RELEASE_BOT_APP_ID != ''
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
-          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
-
+      # Without the release bot, the job summary says what to run.
       - name: Sync dev with production
         if: steps.changesets.outputs.published == 'true'
         env:

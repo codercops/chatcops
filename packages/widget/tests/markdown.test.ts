@@ -105,6 +105,21 @@ describe('renderMarkdown', () => {
     expect(result).toContain('Article</a>');
   });
 
+  it('renders a link whose URL is still streaming in without stalling', () => {
+    // The unfinished tail of a reply is rendered on every frame. The length is
+    // enough to take seconds if the pattern backtracks, but not to hang the run.
+    const input = 'See the [security page](https://chat.codercops.com/s';
+    const start = performance.now();
+    expect(renderMarkdown(input)).toBe(input);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('renders very long finished and unfinished URLs', () => {
+    const url = `https://example.com/${'a(b)'.repeat(2000)}`;
+    expect(renderMarkdown(`[Link](${url}`)).toBe(`[Link](${url}`);
+    expect(renderMarkdown(`[Link](${url})`)).toContain(`<a href="${url}"`);
+  });
+
   it('handles mixed formatting', () => {
     const result = renderMarkdown('**bold** and *italic* and `code`');
     expect(result).toContain('<strong>bold</strong>');

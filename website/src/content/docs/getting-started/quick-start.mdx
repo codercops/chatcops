@@ -1,15 +1,60 @@
 ---
 title: Quick Start
-description: Add an AI chatbot to your website in under 5 minutes.
+description: Set up an AI chat that answers from your website with one command, or add one to a server you have.
 ---
 
-Get ChatCops running in three steps: add the widget, set up a server, and start chatting.
+Set up a bot that answers from your site with one command, or [add ChatCops to a server you have](#add-it-to-a-server-you-have).
 
-:::tip[Starting from scratch?]
+## One command
+
+You need Node.js 22.13 or later and an API key for OpenAI, Gemini, Claude or any service with an OpenAI-compatible API. You don't need a database.
+
+```bash
+npx create-chatcops https://your-site.example
+```
+
+It asks which model should answer and for your key, reads up to 100 pages of your site, and opens a page to try the chat on. The replies link to the pages they came from.
+
+The bot is a small Node.js project in the `chatcops-bot` folder:
+
+- `chatcops.config.js` has the settings: the model, the instructions, the pages to read and the sites that can show the chat.
+- `npm start` runs the bot, and `npm run index` reads your site again.
+- `.env` holds your key. Git ignores it.
+
+### Put it on your site
+
+1. Run the folder on any host that runs Node.js, with `npm start`. Set the variables from `.env.example` there.
+2. Add the script tag to your pages, with your bot's address:
+
+   ```html
+   <script
+     src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js"
+     data-api-url="https://your-bot.example/chat"
+   ></script>
+   ```
+
+Only the site it read can show the chat. To add more, change `allowedOrigins` in `chatcops.config.js`. The project's `README.md` covers the rest.
+
+### In a script or with a coding agent
+
+Nothing is asked when there's no terminal. The key comes from the environment, and every other question has an option:
+
+```bash
+OPENAI_API_KEY=... npx create-chatcops https://your-site.example --dir docs-bot --max-pages 200
+cd docs-bot && npm start
+```
+
+`npx create-chatcops --help` lists the options.
+
+:::tip[Using Next.js?]
 [chatcops-starter](https://github.com/codercops/chatcops-starter) is a Next.js site with the widget and the server already set up. Deploy it to Vercel or Netlify in one click, then change the bot in `bot.config.ts`.
 :::
 
-## 1. Add the Widget
+## Add it to a server you have
+
+Three steps: add the widget, set up the server, and try it.
+
+### 1. Add the Widget
 
 Drop a single `<script>` tag into your HTML. The widget auto-initializes and appears as a floating button in the bottom-right corner.
 
@@ -31,7 +76,7 @@ The widget accepts configuration via `data-*` attributes:
 | `data-welcome-message` | First message from the bot | — |
 | `data-position` | `bottom-right` or `bottom-left` | `bottom-right` |
 
-## 2. Set Up the Server
+### 2. Set Up the Server
 
 Install the server package:
 
@@ -75,7 +120,7 @@ app.listen(3001, () => {
 
 Without `sessionSecrets` the server refuses to start, so a chat can't be left open by accident. To try it without one, set `allowAnonymous: true` instead. See [Session tokens](/server/setup/#session-tokens).
 
-## 3. Test It
+### 3. Test It
 
 1. Start your server: `node server.js`
 2. Open your HTML page in a browser
@@ -83,6 +128,8 @@ Without `sessionSecrets` the server refuses to start, so a chat can't be left op
 
 ## Next Steps
 
+- [Index your site](/getting-started/index-your-site/): how the bot finds pages, and where to keep a bigger index
+- [Test before launch](/getting-started/test-before-launch/): check the bot's answers, on your machine or in CI
 - [Next.js starter](https://github.com/codercops/chatcops-starter): a complete site with the widget and server, ready to deploy
 - [Widget Configuration](/widget/configuration) — customize appearance and behavior
 - [Server Setup](/server/setup) — advanced server configuration

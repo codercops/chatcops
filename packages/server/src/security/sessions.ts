@@ -89,10 +89,12 @@ export function createSessions(
   if (!(Number.isInteger(ttlSec) && ttlSec > 0)) throw new Error('`sessionTtlSec` must be a whole number of seconds above 0.');
 
   // Imported on first use: Workers don't allow crypto.subtle at global scope.
-  let keys: Promise<CryptoKey[]> | undefined;
-  const getKeys = () => (keys ??= Promise.all(secrets.map((secret) => importSessionKey(secret))));
-  let identityKey: Promise<CryptoKey> | undefined;
-  const getIdentityKey = () => (identityKey ??= importSessionKey(identitySecret as string));
+  // The keys are kept and not the promises, which on Workers stop with the
+  // request that made them.
+  let keys: CryptoKey[] | undefined;
+  const getKeys = async () => (keys ??= await Promise.all(secrets.map((secret) => importSessionKey(secret))));
+  let identityKey: CryptoKey | undefined;
+  const getIdentityKey = async () => (identityKey ??= await importSessionKey(identitySecret as string));
   const nowSec = () => Math.floor(now() / 1000);
   const required = !config.allowAnonymous;
 

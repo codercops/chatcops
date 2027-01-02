@@ -5,6 +5,10 @@ description: Build a searchable index of your site and give your ChatCops bot pa
 
 Give your bot your own help pages to search. This guide takes you from choosing where to keep those pages to checking the index and connecting it to a bot. The bot can then answer from the pages it finds and cite them.
 
+:::tip[Starting from nothing?]
+`npx create-chatcops https://your-site.example` does all of this for you, with the index in one file. See the [quick start](/getting-started/quick-start/#one-command).
+:::
+
 ## 1. Choose where to keep the index
 
 The vector store holds the searchable page chunks. Choose one that works in the same place as your server. Each config below uses a local `content` folder to make it easy to try; change it to your content folder, or use your site's sitemap:
@@ -14,6 +18,17 @@ const source = { type: 'sitemap', url: 'https://your-site.example/sitemap.xml' }
 ```
 
 For a directory source, `baseUrl` is the public URL your files correspond to. For example, `content/pricing.md` with `baseUrl: 'https://your-site.example'` is cited as `https://your-site.example/pricing`.
+
+### No database: one file
+
+For a site of up to a few hundred pages, the index can be one JSON file next to your server. This needs no config and no API key:
+
+```bash
+npx @chatcops/cli ingest --crawl https://your-site.example --out chatcops-index.json
+npx @chatcops/cli search "How do I get started?" --file chatcops-index.json
+```
+
+See [an index in one file](/core/knowledge-base/#an-index-in-one-file) for connecting it to your bot. The rest of this page is for an index in a database, which only reads and embeds pages that changed.
 
 ### Node server with Postgres
 
@@ -172,19 +187,19 @@ export default defineConfig({
 From the folder with `chatcops.config.ts`, first see what would be found. This dry run discovers, reads, and chunks pages without embedding or writing them:
 
 ```bash
-npx chatcops ingest --dry-run
+npx @chatcops/cli ingest --dry-run
 ```
 
 If the pages look right, build the index:
 
 ```bash
-npx chatcops ingest
+npx @chatcops/cli ingest
 ```
 
 Then check the search results before connecting the bot:
 
 ```bash
-npx chatcops search "How do I get started?"
+npx @chatcops/cli search "How do I get started?"
 ```
 
 If search finds the wrong page, adjust your sources or exclude patterns in `ingest`, ingest again, and search again.
@@ -348,10 +363,10 @@ const knowledge = [
 
 ## 4. Keep the index fresh
 
-Run `npx chatcops ingest` again when you deploy new content or on a schedule. The manifest remembers what was indexed, so unchanged pages are skipped and do not need new embeddings. Add `--prune` to remove pages that have disappeared from the source (first use `--dry-run --prune` to preview what would be removed):
+Run `npx @chatcops/cli ingest` again when you deploy new content or on a schedule. The manifest remembers what was indexed, so unchanged pages are skipped and do not need new embeddings. Add `--prune` to remove pages that have disappeared from the source (first use `--dry-run --prune` to preview what would be removed):
 
 ```bash
-npx chatcops ingest --prune
+npx @chatcops/cli ingest --prune
 ```
 
 ## Moving from Text or FAQ sources

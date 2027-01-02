@@ -1,6 +1,6 @@
 {
   "name": "@chatcops/cli",
-  "version": "0.4.1",
+  "version": "0.5.1",
   "description": "The chatcops command: build a knowledge index from your site and search it",
   "keywords": [
     "chatcops",
@@ -37,7 +37,7 @@
     "@chatcops/ingest": "workspace:^",
     "@chatcops/server": "workspace:^",
     "yaml": "^2.6.0",
-    "zod": "^3.24.0"
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "@chatcops/core": "workspace:^"

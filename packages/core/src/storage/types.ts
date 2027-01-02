@@ -70,6 +70,8 @@ export interface CounterStore {
   /**
    * Adds `by` and returns the new value. A missing or expired counter starts
    * from zero and expires `ttlMs` from now; later increments keep that expiry.
+   * `by` can be a fraction, and negative: budgets charge an estimate first and
+   * give back what wasn't used.
    */
   increment(key: string, by: number, ttlMs: number): Promise<CounterValue>;
   get(key: string): Promise<CounterValue | null>;
@@ -132,6 +134,7 @@ export interface VectorSource {
 /** One chunk of text and its embedding. */
 export interface VectorRecord {
   id: string;
+  /** Empty in a store with 0 dimensions, which is searched by words only. */
   vector: Float32Array;
   text: string;
   source: VectorSource;
@@ -169,6 +172,7 @@ export interface KeywordQuery {
  * vector of another length is an error, both stored and searched.
  */
 export interface VectorStore {
+  /** 0 when the index has no embeddings and can only be searched by words. */
   readonly dimensions: number;
   /** Adds records, replacing any with the same id. */
   upsert(records: VectorRecord[]): Promise<void>;

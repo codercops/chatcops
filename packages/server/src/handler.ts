@@ -7,6 +7,7 @@ import {
   checkAnswered,
   BufferedEventSink,
   statsFromSink,
+  type AIProvider,
   type AnalyticsStats,
   createBudgetGuard,
   withDefaultBudgets,
@@ -29,10 +30,12 @@ import {
   type RetrievedChunk,
   type CounterStore,
   type LegacyChunk,
+  type TokenUsage,
   type WireErrorBody,
   type WireErrorCode,
   type WirePart,
 } from '@chatcops/core';
+import { ipBucket } from './client-ip.js';
 import type { ChatCopsServerConfig, ValidatedChatRequest } from './config.js';
 import { chatRequestSchema } from './config.js';
 import { allowedOriginsOf } from './security/origin-policy.js';
@@ -41,22 +44,40 @@ import { logSecurityAtStartup } from './security/startup-checks.js';
 import { VISITOR_CONTEXT_INSTRUCTION, buildVisitorContext, isLocaleTag, withVisitorContext } from './visitor-context.js';
 import { WebhookDispatcher } from './webhook.js';
 import { historyBefore, knowledgeContext } from './knowledge.js';
+import { modelAsker } from './model-asker.js';
 import { rejectRemovedOptions } from './removed-options.js';
 
 export function createChatHandler(config: ChatCopsServerConfig) {
   rejectRemovedOptions(config);
   const log = config.logger ?? consoleLogger();
 
-  const providerPromise = isAIProvider(config.provider)
-    ? Promise.resolve(config.provider)
-    : createProvider({ logger: log, ...config.provider });
-  // A failed setup (unknown provider type, SDK that throws on a missing key)
-  // is logged once here and reported to visitors per request below. Without
-  // this handler it would be an unhandled rejection and stop the process.
-  // Only the message is logged: SDK errors can carry the config or headers.
-  providerPromise.catch((err) => {
-    log.error('provider_setup_failed', `Provider setup failed: ${err instanceof Error ? err.message : String(err)}`);
-  });
+  // The provider, once its setup has worked. Until then every request does the
+  // setup itself instead of waiting for a promise another one started: on
+  // Workers, work stops when the request that started it ends, so after a CORS
+  // preflight as the first request, everyone else would wait forever. A setup
+  // that failed is tried again by the next request.
+  let provider: AIProvider | undefined;
+  let loggedSetupError: string | undefined;
+  const getProvider = async (): Promise<AIProvider> => {
+    if (provider) return provider;
+    const { provider: configured } = config;
+    try {
+      const created = isAIProvider(configured) ? configured : await createProvider({ logger: log, ...configured });
+      provider ??= created;
+      return provider;
+    } catch (err) {
+      // Logged once per problem, and reported to visitors per request below.
+      // Only the message: SDK errors can carry the config or headers.
+      const problem = err instanceof Error ? err.message : String(err);
+      if (problem !== loggedSetupError) log.error('provider_setup_failed', `Provider setup failed: ${problem}`);
+      loggedSetupError = problem;
+      throw err;
+    }
+  };
+  // Tried at startup, so a mistake in the config shows in the log before the
+  // first visitor does. Not on Workers, where the handler is often created
+  // during a request that ends before this is done.
+  if (!onWorkers()) getProvider().catch(() => {});
   if (!config.storage && onServerless() && !warnedMemoryStorage) {
     warnedMemoryStorage = true;
     log.warn(
@@ -174,7 +195,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     }
 
     if (clientIp) {
-      const limit = await rateLimiter.check(clientIp);
+      const limit = await rateLimiter.check(ipBucket(clientIp));
       if (!limit.allowed) {
         const retryAfterMs = limit.retryAfterMs ?? 1000;
         // 0.5 widgets read seconds.
@@ -182,11 +203,10 @@ export function createChatHandler(config: ChatCopsServerConfig) {
       }
     }
 
-    let provider: Awaited<typeof providerPromise>;
+    let provider: AIProvider;
     try {
-      provider = await providerPromise;
+      provider = await getProvider();
     } catch {
-      // Already logged where the provider was created.
       return refuse('provider_unavailable', {}, { error: 'provider_error' });
     }
 
@@ -201,7 +221,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
   }
 
   async function* replyParts(
-    provider: Awaited<typeof providerPromise>,
+    provider: AIProvider,
     req: ValidatedChatRequest,
     signal: AbortSignal | undefined,
     clientIp: string | undefined,
@@ -257,7 +277,7 @@ export function createChatHandler(config: ChatCopsServerConfig) {
   }
 
   async function* reply(
-    provider: Awaited<typeof providerPromise>,
+    provider: AIProvider,
     req: ValidatedChatRequest,
     signal: AbortSignal | undefined,
     pendingWebhooks: Set<Promise<void>>,
@@ -344,8 +364,21 @@ export function createChatHandler(config: ChatCopsServerConfig) {
     const context: string[] = [];
     let sources: RetrievedChunk[] = [];
     const retrieving = config.knowledge?.some((source) => source.retrieve) ?? false;
+    const guard = guardFor(user?.tier);
+    const budget = guard ? { guard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: ipBucket(clientIp) } : {}) } } : undefined;
+    const usedBefore: TokenUsage = { inputTokens: 0, outputTokens: 0 };
     if (config.knowledge?.length) {
-      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), signal);
+      const ask = modelAsker({
+        provider,
+        budget,
+        logger: log,
+        signal,
+        onUsage: (usage) => {
+          usedBefore.inputTokens += usage.inputTokens;
+          usedBefore.outputTokens += usage.outputTokens;
+        },
+      });
+      const found = await knowledgeContext(config.knowledge, req.message, historyBefore(conversationMessages, req), { signal, ask });
       if (found.context) context.push(found.context);
       sources = found.sources;
     }
@@ -386,9 +419,8 @@ export function createChatHandler(config: ChatCopsServerConfig) {
       exposeUsage: config.exposeUsage,
       logger: log,
       signal,
-      ...(budgetGuard
-        ? { budget: { guard: guardFor(user?.tier) ?? budgetGuard, context: { conversationId: req.conversationId, ...(clientIp ? { ip: clientIp } : {}) } } }
-        : {}),
+      ...(budget ? { budget } : {}),
+      usedBefore,
       onPart: (part) => {
         if (part.type !== 'lead-captured') return;
         analytics?.track(ANALYTICS_EVENTS.leadCaptured, { conversationId: req.conversationId });
@@ -429,11 +461,17 @@ export function createChatHandler(config: ChatCopsServerConfig) {
 
     let failure: Extract<WirePart, { type: 'error' }> | undefined;
     let next = await turn.next();
-    while (!next.done) {
-      const part = next.value;
-      if (part.type === 'error') failure = part;
-      yield part;
-      next = await turn.next();
+    try {
+      while (!next.done) {
+        const part = next.value;
+        if (part.type === 'error') failure = part;
+        yield part;
+        next = await turn.next();
+      }
+    } finally {
+      // The reader stopped early: end the turn too, so what the model wrote
+      // so far is charged to the budgets.
+      if (!next.done) await turn.return(undefined as never);
     }
 
     const result = next.value;
@@ -614,6 +652,10 @@ export function describeBudgets(budgets: Budgets, defaulted: BudgetScope[] = [])
 function onServerless(): boolean {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
   if (env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME || env.NETLIFY || env.K_SERVICE) return true;
+  return onWorkers();
+}
+
+function onWorkers(): boolean {
   return (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent === 'Cloudflare-Workers';
 }
 

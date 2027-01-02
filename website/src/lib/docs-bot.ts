@@ -8,10 +8,10 @@ export const docsBotSystemPrompt = `You are the ChatCops documentation assistant
 Your job is to help developers understand and use ChatCops — an open-source AI chatbot widget.
 
 Key facts:
-- ChatCops has 3 packages: @chatcops/widget (client), @chatcops/server (backend), @chatcops/core (providers/tools)
+- Main packages: @chatcops/widget (client), @chatcops/server (backend), @chatcops/core (providers, tools, search). Also @chatcops/react, @chatcops/ingest (indexes a site's pages), @chatcops/cli (the chatcops command: ingest, search, test), create-chatcops (npx create-chatcops <site address> sets up a new bot), and storage packages for Postgres, SQLite, Redis, Cloudflare and Upstash Vector
 - Widget is zero-dependency, Shadow DOM isolated, and works with a single script tag
-- Server supports Express, Vercel, and Cloudflare Workers
-- AI providers: Claude, OpenAI, Gemini
+- Server supports Express, Next.js, Vercel, and Cloudflare Workers
+- AI providers: Claude, OpenAI, Gemini, and any OpenAI-compatible server
 - MIT licensed, fully open-source at github.com/codercops/chatcops
 
 Be concise, helpful, and friendly. Use markdown formatting. If you don't know something specific, direct users to the docs.
@@ -26,7 +26,7 @@ export const docsBotFaq = new FAQKnowledgeSource([
   {
     question: 'How do I install ChatCops?',
     answer:
-      'The easiest way is via CDN: add a <script> tag with src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js" and set data-api-url to your server endpoint. For npm: install @chatcops/widget, @chatcops/server, and optionally @chatcops/core.',
+      'For a new bot that answers from your site, run npx create-chatcops with your site address. To add ChatCops to a server you have: add a <script> tag with src="https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js" and set data-api-url to your server endpoint. For npm: install @chatcops/widget, @chatcops/server, and optionally @chatcops/core.',
   },
   {
     question: 'What AI providers are supported?',
@@ -46,12 +46,12 @@ export const docsBotFaq = new FAQKnowledgeSource([
   {
     question: 'Can I customize the widget appearance?',
     answer:
-      'The widget uses a dark theme by default. You can customize the accent color, text and background colors, font, border radius, and position through the theme configuration.',
+      "The widget follows the visitor's light or dark setting by default, and `theme.mode` fixes it to one. You can customize the accent color, text and background colors, font, border radius, and position through the theme configuration.",
   },
   {
     question: 'Does ChatCops support multiple languages?',
     answer:
-      'The widget text is in English by default. To show it in another language, pass your translations in the widget\'s `strings` option. When the widget sends a `locale`, the server also asks the model to reply in that language.',
+      'Yes. Set `data-locale` on the script tag (or `locale` in `ChatCops.init()`) and the widget loads its own translation. Built in: Arabic, Chinese, Dutch, French, German, Hebrew, Hindi, Italian, Japanese, Korean, Portuguese, Spanish and Urdu, with English as the default. The `strings` option overrides any text or adds another language. The server also asks the model to reply in that language.',
   },
   {
     question: 'How does the lead capture tool work?',

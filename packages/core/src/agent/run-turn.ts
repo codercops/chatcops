@@ -14,6 +14,7 @@ import type {
 } from '../types.js';
 import { BudgetExceededError, type BudgetContext, type BudgetGuard } from '../limits/budget.js';
 import { DEFAULT_MAX_TOKENS } from '../providers/base.js';
+import { estimateTokens, textTokens } from '../providers/history.js';
 import { ContentFilterError, MaxStepsError, RefusalError } from './errors.js';
 import { executorRegistry, type ToolRegistry, toolOutput } from './tool-registry.js';
 import {
@@ -64,6 +65,11 @@ export interface RunTurnOptions {
    */
   budget?: { guard: BudgetGuard; context: BudgetContext };
   /**
+   * What this reply used before its first request here, for example to find
+   * its sources. Counted in its usage. `budget` isn't charged for it again.
+   */
+  usedBefore?: TokenUsage;
+  /**
    * Saves the reply. Called after each tool round with `final: false`, and
    * once at the end with `final: true` and the reply's final status.
    */
@@ -93,6 +99,19 @@ type ErrorPart = { code: WireErrorCode; retryable: boolean; message?: string; sc
 
 /** Never ask for fewer output tokens than this, even with little budget left. */
 const MIN_STEP_TOKENS = 256;
+
+/** What the budget allows one model request, and how to charge it. */
+interface StepBudget {
+  /** Set when a budget was already used up. The turn is over. */
+  ended?: TurnResult;
+  maxTokens?: number;
+  /**
+   * Charges the request, however it ended. Without `usage` from the provider
+   * it charges an estimate: the input if the request was `sent`, and the
+   * characters `written` so far.
+   */
+  bill(outcome: { usage?: TokenUsage; written: number; sent: boolean }): Promise<void>;
+}
 
 function addUsage(total: TokenUsage, step: TokenUsage): void {
   total.inputTokens += step.inputTokens;
@@ -165,6 +184,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
   const maxSteps = Math.max(1, options.maxSteps ?? DEFAULT_MAX_STEPS);
   const toolSignal = signal ?? new AbortController().signal;
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  if (options.usedBefore) addUsage(usage, options.usedBefore);
   const message: ChatMessage = {
     id: options.messageId ?? crypto.randomUUID(),
     role: 'assistant',
@@ -184,6 +204,19 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     .filter(Boolean)
     .join('\n\n');
   const citedPages = new Set<string>();
+  // The model cites passages, and readers see a list of pages. Pages are
+  // numbered in the order they're first cited, which is the order `cite()`
+  // sends them in, so `[2]` is the second page in the list.
+  const pageNumbers = new Map<string, number>();
+  const pageNumber = (index: number): number => {
+    const page = sources[index].source.id;
+    const number = pageNumbers.get(page) ?? pageNumbers.size + 1;
+    pageNumbers.set(page, number);
+    return number;
+  };
+  // What the model wrote, for the next step: its `<sources>` block still has
+  // the passages' numbers.
+  const asWritten = new Map<MessagePart, MessagePart>();
 
   /** `source` parts for newly cited chunks, at most one per page. */
   function* cite(indexes: number[]): Generator<WirePart> {
@@ -241,15 +274,26 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
    * Checks the budget before a model request. Ends the turn when one is used
    * up; otherwise resolves the reply length, capped to the tokens left.
    */
-  async function* checkBudget(
-    stepNumber: number
-  ): AsyncGenerator<WirePart, { ended?: TurnResult; maxTokens?: number }> {
-    if (!options.budget) return { maxTokens: options.maxTokens };
+  async function* checkBudget(stepNumber: number): AsyncGenerator<WirePart, StepBudget> {
+    if (!options.budget) return { maxTokens: options.maxTokens, bill: async () => {} };
+    const { guard, context } = options.budget;
+    const inputTokens = estimateInput();
     try {
-      const { tokensLeft } = await options.budget.guard.before(options.budget.context, stepNumber);
-      if (tokensLeft === undefined) return { maxTokens: options.maxTokens };
+      const { tokensLeft, settle } = await guard.before(context, stepNumber, { inputTokens, outputTokens: 0 });
+      const bill: StepBudget['bill'] = async ({ usage: reported, written, sent }) => {
+        // Not every server reports usage, and none does for a reply cut short.
+        const known = reported && reported.inputTokens + reported.outputTokens > 0;
+        const charged = known ? reported : { inputTokens: sent ? inputTokens : 0, outputTokens: textTokens(written) };
+        try {
+          await (settle ? settle(charged) : guard.after(context, charged));
+        } catch (error) {
+          // The reply is already written, and the estimate stays charged.
+          logger.error('budget_not_settled', "Couldn't record what a reply used", { error });
+        }
+      };
+      if (tokensLeft === undefined) return { maxTokens: options.maxTokens, bill };
       const wanted = options.maxTokens ?? DEFAULT_MAX_TOKENS;
-      return { maxTokens: Math.min(wanted, Math.max(MIN_STEP_TOKENS, tokensLeft)) };
+      return { maxTokens: Math.min(wanted, Math.max(MIN_STEP_TOKENS, tokensLeft)), bill };
     } catch (error) {
       if (!(error instanceof BudgetExceededError)) throw error;
       return {
@@ -257,8 +301,17 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
           error,
           errorPart: { code: 'budget_exceeded', retryable: false, scope: error.scope },
         }),
+        bill: async () => {},
       };
     }
+  }
+
+  /** Roughly what the next request sends, for charging it before the provider says. */
+  function estimateInput(): number {
+    let characters = options.systemPrompt.length + systemContext.length;
+    if (tools.definitions.length) characters += JSON.stringify(tools.definitions).length;
+    if (nativeCitations) for (const chunk of sources) characters += chunk.text.length;
+    return [...options.messages, message].reduce((sum, m) => sum + estimateTokens(m), textTokens(characters));
   }
 
   yield { type: 'start', protocol: PROTOCOL_VERSION, conversationId: options.conversationId, messageId: message.id };
@@ -274,16 +327,20 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     let textId: string | null = null;
     let finish: Extract<ProviderEvent, { type: 'finish' }> | undefined;
     const calls: Extract<ProviderEvent, { type: 'tool-call' }>[] = [];
-    const parser = sources.length && !nativeCitations ? new CitationParser(sources.length) : null;
+    const parser = sources.length && !nativeCitations ? new CitationParser(sources.length, pageNumber) : null;
     const cited: number[] = [];
 
     const budget = yield* checkBudget(stepNumber);
     if (budget.ended) return budget.ended;
 
+    let written = 0;
+    let sent = false;
+    let failure: { error: unknown } | undefined;
     try {
       signal?.throwIfAborted();
+      sent = true;
       for await (const event of step({
-        messages: [...options.messages, message],
+        messages: [...options.messages, asWritten.size ? { ...message, parts: parts.map((part) => asWritten.get(part) ?? part) } : message],
         systemPrompt: options.systemPrompt,
         ...(systemContext ? { systemContext } : {}),
         ...(tools.definitions.length ? { tools: tools.definitions } : {}),
@@ -294,6 +351,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
       })) {
         if (event.type === 'text-delta') {
           if (!event.delta) continue;
+          written += event.delta.length;
           if (!textId) {
             textId = `${message.id}-${++textCount}`;
             yield { type: 'text-start', id: textId };
@@ -304,16 +362,27 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
         } else if (event.type === 'source') {
           cited.push(event.index);
         } else if (event.type === 'tool-call') {
+          written += JSON.stringify(event.call.input ?? {}).length;
           calls.push(event);
         } else if (event.type === 'finish') {
           finish = event;
+        } else {
+          // Reasoning is billed and kept in the stored parts, but never streamed (F01-D5).
+          written += event.delta.length;
         }
-        // Reasoning is kept in the stored parts but never streamed (F01-D5).
       }
       if (!finish) throw new Error(`The ${provider.name} step ended without finishing.`);
     } catch (error) {
+      failure = { error };
+      // A request the provider turned away before writing anything costs nothing.
+      if (!written && !signal?.aborted) sent = false;
+    } finally {
+      // Also runs when the reader stops early, which ends this generator at a yield.
+      await budget.bill({ usage: finish?.usage, written, sent });
+    }
+    if (failure || !finish) {
       if (textId) yield { type: 'text-end', id: textId };
-      return yield* failed(error);
+      return yield* failed(failure?.error);
     }
     if (parser && textId) {
       const rest = parser.flush();
@@ -322,7 +391,6 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     }
     if (textId) yield { type: 'text-end', id: textId };
     addUsage(usage, finish.usage);
-    await options.budget?.guard.after(options.budget.context, finish.usage);
 
     // A refused or filtered step isn't kept: there's nothing in it to send back.
     if (finish.reason === 'refusal' || finish.reason === 'content-filter') {
@@ -334,7 +402,8 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
 
     for (const part of finish.parts) {
       // Stored text gets the same cleanup as the streamed text.
-      const stored = parser && part.type === 'text' ? { ...part, text: parseCitations(part.text, sources.length).text } : part;
+      const stored = parser && part.type === 'text' ? { ...part, text: parseCitations(part.text, sources.length, pageNumber).text } : part;
+      if (stored !== part) asWritten.set(stored, part);
       const wire = add(stored);
       if (wire) yield wire;
     }
@@ -398,13 +467,16 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
    * streamed before the next text, the way the 0.5 server sent them.
    */
   async function* legacyTurn(chat: NonNullable<AIProvider['chat']>): AsyncGenerator<WirePart, TurnResult> {
-    // A 0.4 provider reports no usage, so its replies can only be checked, not charged.
+    // A 0.4 provider reports no usage, so its replies are charged an estimate.
     const budget = yield* checkBudget(1);
     if (budget.ended) return budget.ended;
+    let written = 0;
+    let sent = false;
+    let failure: { error: unknown } | undefined;
     const queued: WirePart[] = [];
     let textId: string | null = null;
     let text: { type: 'text'; text: string } | null = null;
-    const parser = sources.length ? new CitationParser(sources.length) : null;
+    const parser = sources.length ? new CitationParser(sources.length, pageNumber) : null;
     const cited: number[] = [];
 
     const toolExecutor: ProviderToolExecutor = async (call) => {
@@ -424,6 +496,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
     };
 
     try {
+      sent = true;
       for await (const chunk of chat({
         // Providers written for 0.4 read `content` only, so a reply the
         // visitor walked away from would look finished. Leave it out.
@@ -438,6 +511,7 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
       })) {
         if (signal?.aborted) break;
         if (!chunk) continue;
+        written += chunk.length;
         if (queued.length) {
           if (textId) {
             yield { type: 'text-end', id: textId };
@@ -465,9 +539,15 @@ export async function* runTurn(options: RunTurnOptions): AsyncGenerator<WirePart
         if (rest.text) yield { type: 'text-delta', id: textId, delta: rest.text };
       }
     } catch (error) {
+      failure = { error };
+      if (!written && !signal?.aborted) sent = false;
+    } finally {
+      await budget.bill({ written, sent });
+    }
+    if (failure) {
       if (textId) yield { type: 'text-end', id: textId };
       // Tool parts recorded so far are saved but not streamed, as in 0.5.
-      return yield* failed(error);
+      return yield* failed(failure.error);
     }
 
     if (textId) yield { type: 'text-end', id: textId };

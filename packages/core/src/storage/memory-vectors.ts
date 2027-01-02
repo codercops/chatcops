@@ -9,7 +9,11 @@ import type {
 } from './types.js';
 
 export interface MemoryVectorsOptions {
-  /** The length of every vector, set by the embedder (1024 for the default). */
+  /**
+   * The length of every vector, set by the embedder (1024 for the default).
+   * 0 makes a store without embeddings, searched by words with
+   * `keywordRetriever`; its records have an empty `vector`.
+   */
   dimensions: number;
   /** Upserts that would go past this many records fail. Default 50,000. */
   maxRecords?: number;
@@ -27,6 +31,22 @@ interface Stored {
 // BM25's usual constants.
 const K1 = 1.2;
 const B = 0.75;
+/** A word in the page title or section counts as this many in the text. */
+const HEADING_WEIGHT = 2;
+
+/**
+ * English words that say little about what a question is after. Left out of a
+ * search as long as another word remains.
+ */
+const FILLER = new Set(
+  (
+    'a an the is are was were be been do does did how what which who whom where when why can could should would will shall may might must ' +
+    'i me my we our you your it its this that these those of in on at to for from by with about into as and or not no if then than so there here ' +
+    'have has had get got use using used make made want need'
+  )
+    .split(' ')
+    .map(singular)
+);
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 
@@ -44,14 +64,39 @@ export function segmentWords(text: string): string[] {
 }
 
 /**
+ * The words keyword search compares: `segmentWords` with English plurals and
+ * possessives folded, so "refunds" finds "refund". Only this store does it.
+ * The database stores save `segmentWords` in their indexes, so changing that
+ * would mean indexing again.
+ */
+export function searchWords(text: string): string[] {
+  return segmentWords(text).map(singular);
+}
+
+/** The words of a question that say what it's after, once each. All of them when it has nothing but filler. */
+export function tellingWords(question: string): string[] {
+  const all = [...new Set(searchWords(question))];
+  const telling = all.filter((word) => !FILLER.has(word));
+  return telling.length ? telling : all;
+}
+
+function singular(word: string): string {
+  const base = word.replace(/['\u2019]s$/, '');
+  if (base.length <= 3 || !/^[a-z]+$/.test(base)) return base;
+  if (base.endsWith('ies')) return `${base.slice(0, -3)}y`;
+  if (/(?:ss|x|ch|sh)es$/.test(base)) return base.slice(0, -2);
+  return /[^s]s$/.test(base) ? base.slice(0, -1) : base;
+}
+
+/**
  * Vectors kept in this process, searched by comparing against every record.
  * Fine for tests, local development and a few thousand chunks; use a store
  * package with a vector index for more.
  */
 export function memoryVectors(options: MemoryVectorsOptions): VectorStore {
   const { dimensions } = options;
-  if (!Number.isInteger(dimensions) || dimensions < 1) {
-    throw new Error(`memoryVectors needs dimensions as a positive whole number, got ${dimensions}.`);
+  if (!Number.isInteger(dimensions) || dimensions < 0) {
+    throw new Error(`memoryVectors needs dimensions as a whole number (0 for an index without embeddings), got ${dimensions}.`);
   }
   return new MemoryVectorStore(dimensions, options.maxRecords ?? 50_000);
 }
@@ -74,20 +119,23 @@ class MemoryVectorStore implements VectorStore {
     }
     for (const { vector, ...rest } of records) {
       const copy = Float32Array.from(vector);
-      const words = segmentWords(rest.text);
+      const words = searchWords(rest.text);
+      const heading = searchWords(`${rest.source.title ?? ''} ${rest.source.section ?? ''}`);
       const terms = new Map<string, number>();
       for (const word of words) terms.set(word, (terms.get(word) ?? 0) + 1);
+      for (const word of heading) terms.set(word, (terms.get(word) ?? 0) + HEADING_WEIGHT);
       this.records.set(rest.id, {
         record: structuredClone(rest),
         vector: copy,
         norm: length(copy),
         terms,
-        length: words.length,
+        length: words.length + heading.length * HEADING_WEIGHT,
       });
     }
   }
 
   async query({ vector, topK, filter }: VectorQuery): Promise<ScoredRecord[]> {
+    if (this.dimensions === 0) throw new Error("This index has no embeddings, so it can't be searched by meaning. Use keywordRetriever.");
     this.checkVector(vector, 'the query');
     const norm = length(vector);
     const scored: Array<[Stored, number]> = [];
@@ -100,7 +148,7 @@ class MemoryVectorStore implements VectorStore {
   }
 
   async keywordQuery({ text, topK, filter }: KeywordQuery): Promise<ScoredRecord[]> {
-    const words = [...new Set(segmentWords(text))];
+    const words = tellingWords(text);
     const candidates = [...this.matching(filter)];
     if (words.length === 0 || candidates.length === 0) return [];
     const averageLength = candidates.reduce((sum, stored) => sum + stored.length, 0) / candidates.length || 1;

@@ -8,16 +8,13 @@ import { silentLogger } from '@chatcops/core';
 import { docsBotFaq, docsBotSystemPrompt } from './src/lib/docs-bot.ts';
 import { docsKnowledge } from './src/lib/docs-index.ts';
 
-const readIndexFile = async (name) => {
-  const file = await readFile(new URL(`./public/docs-index/${name}`, import.meta.url));
-  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
-};
+const readDocsIndex = () => readFile(new URL('./public/docs-index.json', import.meta.url), 'utf8');
 
 export default {
   server: {
     provider: { type: 'openai', apiKey: process.env.OPENAI_API_KEY ?? '' },
     systemPrompt: docsBotSystemPrompt,
-    knowledge: [docsKnowledge(readIndexFile, process.env.OPENAI_API_KEY ?? ''), docsBotFaq],
+    knowledge: [docsKnowledge(readDocsIndex, process.env.OPENAI_API_KEY ?? ''), docsBotFaq],
     // The startup notes and refused-request warnings aren't what these tests check.
     logger: silentLogger(),
   },

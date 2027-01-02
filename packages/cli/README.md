@@ -3,11 +3,18 @@
 The `chatcops` command: build a knowledge index from your site, search it to check what your bot will find, and test your bot against conversations it has to get right.
 
 ```bash
-npx chatcops ingest --source https://example.com/sitemap.xml
-npx chatcops search "how much is the Team plan?"
+npx @chatcops/cli ingest --source https://example.com/sitemap.xml
+npx @chatcops/cli search "how much is the Team plan?"
 ```
 
-Both read `chatcops.config.ts` (or `.mts`, `.js`, `.mjs`) in the current folder:
+For a small site, the index can be one file, with no config and no API key:
+
+```bash
+npx @chatcops/cli ingest --crawl https://example.com --out chatcops-index.json
+npx @chatcops/cli search "how much is the Team plan?" --file chatcops-index.json
+```
+
+Otherwise both read `chatcops.config.ts` (or `.mts`, `.js`, `.mjs`) in the current folder:
 
 ```ts
 import { openaiEmbedder } from '@chatcops/core';
@@ -25,7 +32,9 @@ export default defineConfig({
 });
 ```
 
-`chatcops ingest` options: `--source` (repeatable; a sitemap, a page URL, or a folder with `--base-url`), `--crawl`, `--index`, `--dry-run`, `--max-pages`, `--concurrency`, `--prune`, `--force`, `--json`. `chatcops search` options: `--index`, `--top-k`, `--json`. Run `chatcops --help` for details.
+Leave out `embedder` to build and search an index by words only. The store then needs 0 dimensions, such as `memoryVectors({ dimensions: 0 })`.
+
+`chatcops ingest` options: `--source` (repeatable; a sitemap, a page URL, or a folder with `--base-url`), `--crawl`, `--out`, `--index`, `--dry-run`, `--max-pages`, `--concurrency`, `--prune`, `--force`, `--json`. `chatcops search` options: `--file`, `--index`, `--top-k`, `--json`. Run `chatcops --help` for details.
 
 `chatcops test` runs eval files (`evals/**/*.chat.yaml` by default) against the bot in the config's `server` section:
 

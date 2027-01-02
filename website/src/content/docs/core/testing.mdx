@@ -6,7 +6,7 @@ description: Write conversations your bot should handle in YAML, and check them 
 A change to the system prompt, the model or the knowledge base can quietly break an answer that used to be right. `chatcops test` catches that. You write the conversations your bot has to get right in YAML, say what each reply should contain, and the command runs them against your bot and tells you which ones broke.
 
 ```bash
-npx chatcops test
+npx @chatcops/cli test
 ```
 
 It exits 0 when every test passed, 1 when some failed, and 2 when it couldn't run (a bad eval file, a missing config), so it works as a CI step.
@@ -37,7 +37,7 @@ Tests run in process, through the same request path the server uses, so knowledg
 To run the evals against a deployed server instead, pass its chat URL:
 
 ```bash
-npx chatcops test --url https://example.com/chat --header "Origin: https://example.com" --concurrency 1
+npx @chatcops/cli test --url https://example.com/chat --header "Origin: https://example.com" --concurrency 1
 ```
 
 `--header` is repeatable for headers such as `Origin`; headers are sent to both the session request and chat requests. When session tokens are enabled, the CLI mints a token for each test run and uses the returned conversation id for every turn. A server config is not needed with `--url`, but tool mocks cannot run over HTTP. Use `--concurrency 1` when the server's rate limit applies to the test client. `--url` is always live, even when `CI` is set, and cannot be combined with `--record` or `--replay`. A server with Turnstile enabled cannot be tested this way because minting a session token requires a Turnstile token.
@@ -47,7 +47,7 @@ npx chatcops test --url https://example.com/chat --header "Origin: https://examp
 By default the command runs every `evals/**/*.chat.yaml` file. Pass globs to pick others:
 
 ```bash
-npx chatcops test "evals/pricing/*.chat.yaml"
+npx @chatcops/cli test "evals/pricing/*.chat.yaml"
 ```
 
 An eval file has a name and a list of tests. Each test is one conversation, a turn at a time:
@@ -263,8 +263,8 @@ A failed test prints the reason for each failed assertion and the reply it check
 Running tests calls your model for real, which costs tokens and needs the API key. For CI, record the calls once and replay them:
 
 ```bash
-npx chatcops test --record   # calls the APIs and saves what they answer
-npx chatcops test --replay   # answers every call from the recordings
+npx @chatcops/cli test --record   # calls the APIs and saves what they answer
+npx @chatcops/cli test --replay   # answers every call from the recordings
 ```
 
 `--record` saves each eval file's calls next to it, in `__cassettes__/<file>.jsonl` (so `evals/pricing.chat.yaml` records to `evals/__cassettes__/pricing.chat.jsonl`). It records every HTTP call a test makes: the model, embedding calls for knowledge search, and tools that call APIs without a mock. Commit the folder with your eval files.
@@ -298,13 +298,13 @@ A few things to know about recordings:
 Write a JUnit report for a CI test report integration:
 
 ```bash
-npx chatcops test --reporter junit --output evals.xml
+npx @chatcops/cli test --reporter junit --output evals.xml
 ```
 
 To keep the readable summary in the terminal and save XML separately, give the JUnit reporter a destination:
 
 ```bash
-npx chatcops test --reporter pretty --reporter junit=evals.xml
+npx @chatcops/cli test --reporter pretty --reporter junit=evals.xml
 ```
 
 File paths are relative to the current folder. Parent folders are created as needed, and an existing report is replaced after reporting finishes. Paths containing `=` work: only the first `=` separates the reporter name from its destination. Each reporter name can be used once, and file destinations must differ. `--output` is a shortcut for one reporter; it cannot be combined with multiple reporters or `name=file`. A file write error exits 2, after all reporters have finished and any recordings have been saved.
@@ -318,7 +318,7 @@ evals:
   image: node:22
   script:
     - npm ci
-    - npx chatcops test --reporter junit --output evals.xml
+    - npx @chatcops/cli test --reporter junit --output evals.xml
   artifacts:
     when: always
     reports:
@@ -327,7 +327,7 @@ evals:
 
 ### GitHub Actions
 
-Run `npx chatcops test --reporter github` to emit one workflow error annotation per failed eval, including the source line for YAML fixtures. When GitHub Actions sets `GITHUB_STEP_SUMMARY`, the reporter appends a Markdown table with every test's outcome and pass rate. With the variable unset, it emits annotations only. If the summary cannot be written, the CLI reports its path and exits 2.
+Run `npx @chatcops/cli test --reporter github` to emit one workflow error annotation per failed eval, including the source line for YAML fixtures. When GitHub Actions sets `GITHUB_STEP_SUMMARY`, the reporter appends a Markdown table with every test's outcome and pass rate. With the variable unset, it emits annotations only. If the summary cannot be written, the CLI reports its path and exits 2.
 
 GitHub Actions reads workflow commands from stdout. The CLI rejects both `--reporter github=file` and `--reporter github --output file`. You can combine `github` with `pretty` on stdout or with a separate file reporter such as `--reporter junit=evals.xml`.
 
@@ -342,7 +342,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx chatcops test --reporter pretty --reporter github
+      - run: npx @chatcops/cli test --reporter pretty --reporter github
 ```
 
 ## Unit tests with a scripted model

@@ -16,6 +16,13 @@ tests:
           - contains: MIT
           - judge: "Says ChatCops itself is free and open source, and that the AI provider's usage is paid separately."
 
+  - name: starts a new bot with the one command
+    tags: [setup]
+    turns:
+      - user: What's the quickest way to get a bot that answers from my website?
+        expect:
+          - contains: npx create-chatcops
+
   - name: explains the script tag install
     tags: [setup]
     turns:
@@ -43,7 +50,7 @@ tests:
     turns:
       - user: Can the widget show its buttons and text in German?
         expect:
-          - judge: "Says yes, by passing translations (for example the widget's `strings` option), and doesn't claim something ChatCops can't do."
+          - judge: "Says yes, by setting the locale to German (`data-locale` or `locale`), and doesn't say the site has to translate everything itself."
 
   - name: follows up on switching providers
     tags: [setup]

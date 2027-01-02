@@ -9,6 +9,10 @@ on:
   # since its own pushes don't trigger workflows.
   workflow_dispatch:
 
+# CI runs code from pull requests, so its token can only read.
+permissions:
+  contents: read
+
 jobs:
   typecheck-test-build:
     runs-on: ubuntu-latest
@@ -41,7 +45,7 @@ jobs:
       CHATCOPS_TEST_UPSTASH_TOKEN: chatcops_test_token
       CHATCOPS_TEST_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Some editors save files with a UTF-8 BOM, and a tool that reads UTF-8 with
       # the wrong encoding turns a dash or an arrow into two or three other
@@ -70,9 +74,9 @@ jobs:
             exit 1
           fi
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -121,7 +125,7 @@ jobs:
         run: pnpm --filter @chatcops/website evals:citations
 
       # Warns, without failing, when the docs pages changed since the docs
-      # bot's index (website/public/docs-index) was built.
+      # bot's index (website/public/docs-index.json) was built.
       - name: Docs bot index
         run: pnpm --filter @chatcops/website docs-index:check
 
@@ -129,7 +133,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'dev'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -141,11 +145,11 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -164,7 +168,7 @@ jobs:
 
       - name: Upload the report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: e2e/playwright-report

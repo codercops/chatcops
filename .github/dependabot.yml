@@ -1,8 +1,8 @@
-# Weekly update PRs for the three provider SDKs only. Providers retire models
-# and change APIs often, and a stale SDK is how a default model ends up shut
-# down without anyone noticing. Everything else is still bumped by hand.
+# Weekly update PRs for the three provider SDKs and for GitHub Actions. Providers
+# retire models and change APIs often, and a stale SDK is how a default model ends
+# up shut down without anyone noticing. Everything else is still bumped by hand.
 #
-# Merging one of these PRs: add a changeset for @chatcops/core (`pnpm changeset`)
+# Merging an SDK PR: add a changeset for @chatcops/core (`pnpm changeset`)
 # so the new SDK version reaches npm, and run the live provider check if the
 # bump is a new major.
 #
@@ -30,3 +30,17 @@ updates:
       prefix: 'chore(deps)'
     labels: [dependencies]
     open-pull-requests-limit: 3
+  # Workflows pin each action to a commit. These PRs move the pin and the version
+  # comment next to it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    target-branch: dev
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'chore(ci)'

@@ -15,7 +15,7 @@ const long = 'Our Team plan costs twenty dollars per seat each month and include
 async function reply(options: { provider: ReturnType<typeof scriptedProvider>; knowledge?: KnowledgeSource[] }) {
   const storage = memoryStorage();
   const { handleChat, cleanup } = createChatHandler({ allowAnonymous: true, systemPrompt: 'Be brief.', storage, ...options });
-  for await (const _ of handleChat({ conversationId: 'c1', message: 'How much is Team?' }, { protocol: 'v1' } as never)) {
+  for await (const _ of handleChat({ conversationId: 'c1', message: 'How much is Team?' })) {
     // Only what's stored matters here.
   }
   cleanup();

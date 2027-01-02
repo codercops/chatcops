@@ -323,6 +323,16 @@ export function runStorageConformance(
         expect(await counters.get(uniqueId('counter-missing'))).toBeNull();
       });
 
+      it('takes fractions, and gives back with a negative number', async (ctx) => {
+        const counters = storage.counters;
+        if (!counters) return ctx.skip();
+        const key = uniqueId('counter-negative');
+        await counters.increment(key, 1_200, 60_000);
+        expect((await counters.increment(key, -1_150, 60_000)).value).toBe(50);
+        expect((await counters.increment(key, 0.25, 60_000)).value).toBeCloseTo(50.25);
+        expect((await counters.get(key))?.value).toBeCloseTo(50.25);
+      });
+
       it.skipIf(skip.has('counter-concurrency'))('counts every concurrent increment exactly once', async (ctx) => {
         const counters = storage.counters;
         if (!counters) return ctx.skip();
@@ -378,8 +388,10 @@ export function runStorageConformance(
         const kv = storage.kv;
         if (!kv) return ctx.skip();
         const key = uniqueId('kv-ttl');
-        await kv.set(key, 'short', { ttlMs });
+        // Read back with time to spare: on a slow database the short one can be gone before the first read.
+        await kv.set(key, 'short', { ttlMs: ttlMs * 50 });
         expect(await kv.get(key)).toBe('short');
+        await kv.set(key, 'short', { ttlMs });
         await sleep(ttlMs * 2 + 50);
         expect(await kv.get(key)).toBeNull();
         if (kv.setIfAbsent) expect(await kv.setIfAbsent(key, 'again', { ttlMs })).toBe(true);
