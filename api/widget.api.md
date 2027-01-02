@@ -241,6 +241,28 @@ export type WidgetUpdate = Pick<WidgetConfig, 'branding' | 'welcomeMessage' | 'd
 };
 ```
 
+## `@chatcops/widget/tags`
+
+```ts
+export type ChatOptions = Omit<WidgetConfig, 'apiUrl' | 'mode' | 'container' | 'nonce' | 'userToken' | 'onConsentRequest' | 'onOpen' | 'onClose' | 'onMessage' | 'onError' | 'onLeadCaptured' | 'onPreChatSubmit'>;
+
+export declare function chatTags({ theme, ...config }: ChatOptions & {
+    apiUrl: string;
+}, { colors, widgetUrl }: ChatTagsOptions): ScriptTag[];
+
+export interface ChatTagsOptions {
+    colors: WidgetTokens;
+    widgetUrl?: string;
+}
+
+export interface ScriptTag {
+    attrs: Record<string, string>;
+    content?: string;
+}
+
+export declare function startChat(config: WidgetConfig): void;
+```
+
 ## `@chatcops/widget/locales/*`
 
 The same for each of: `ar`, `bn`, `de`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pt`, `ur`, `zh`.

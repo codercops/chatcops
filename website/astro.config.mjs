@@ -4,6 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import cloudflare from '@astrojs/cloudflare';
+import chatcops from '@chatcops/starlight';
 
 export default defineConfig({
   // Static docs; only /api/chat and /api/visitors run in the Cloudflare Worker.
@@ -45,6 +46,16 @@ export default defineConfig({
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/codercops/chatcops' },
       ],
+      // The chat on every docs page, answered by src/pages/api/chat.ts. It also
+      // writes chatcops-index.json, for a bot from templates/cloudflare.
+      plugins: [
+        chatcops({
+          apiUrl: '/api/chat',
+          branding: { name: 'ChatCops AI' },
+          welcomeMessage: "Hi! I'm the ChatCops assistant. Ask me anything about setting up ChatCops on your website.",
+          theme: { accent: '#6366f1' },
+        }),
+      ],
       components: {
         ThemeSelect: './src/components/ThemeToggle.astro',
         MobileMenuFooter: './src/components/MobileMenuFooter.astro',
@@ -60,18 +71,6 @@ export default defineConfig({
         {
           tag: 'script',
           content: `window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', 'G-GLYL9J6QYX');`,
-        },
-        {
-          tag: 'script',
-          attrs: {
-            src: 'https://cdn.jsdelivr.net/npm/@chatcops/widget@1/dist/chatcops.min.js',
-            'data-api-url': '/api/chat',
-            'data-accent': '#6366f1',
-            'data-brand-name': 'ChatCops AI',
-            'data-welcome-message': "Hi! I'm the ChatCops assistant. Ask me anything about setting up ChatCops on your website.",
-            'data-position': 'bottom-right',
-            defer: true,
-          },
         },
         // OG Image
         {

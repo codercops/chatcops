@@ -1,15 +1,16 @@
-// @vitest-environment happy-dom
-import type { WidgetConfig } from '@chatcops/widget';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatTags, startChat } from '../src/chat.js';
+import { chatTags, startChat } from '../src/tags.js';
+import type { WidgetConfig } from '../src/widget.js';
 
 const page = document.documentElement;
 const widget = { init: vi.fn(), update: vi.fn() };
+const colors = { accent: 'var(--site-accent)' };
 const config: WidgetConfig = { apiUrl: 'https://bot.acme.test/chat', theme: { tokens: { accent: 'red' } } };
 
 beforeEach(() => {
   page.lang = 'en-US';
   page.className = '';
+  delete page.dataset.theme;
   Object.assign(window, { ChatCops: widget });
 });
 afterEach(() => vi.clearAllMocks());
@@ -26,7 +27,7 @@ describe('the chat on a page', () => {
     await changed();
     expect(widget.update).toHaveBeenCalledExactlyOnceWith({ theme: { mode: 'dark', tokens: { accent: 'red' } } });
 
-    // VitePress adds other classes too.
+    // Sites put other classes there too.
     page.classList.add('mac');
     await changed();
     expect(widget.update).toHaveBeenCalledOnce();
@@ -35,6 +36,15 @@ describe('the chat on a page', () => {
     await changed();
     expect(widget.init).toHaveBeenCalledTimes(2);
     expect(widget.init).toHaveBeenLastCalledWith(expect.objectContaining({ locale: 'uk', theme: { mode: 'dark', tokens: { accent: 'red' } } }));
+  });
+
+  it('reads the mode from data-theme when the site has one', async () => {
+    page.dataset.theme = 'dark';
+    startChat(config);
+    expect(widget.init).toHaveBeenCalledWith(expect.objectContaining({ theme: { mode: 'dark', tokens: { accent: 'red' } } }));
+    page.dataset.theme = 'light';
+    await changed();
+    expect(widget.update).toHaveBeenCalledExactlyOnceWith({ theme: { mode: 'light', tokens: { accent: 'red' } } });
   });
 
   it("keeps the site's own language and mode", () => {
@@ -49,25 +59,25 @@ describe('the chat on a page', () => {
   });
 
   it('works as text in a page', () => {
-    const [, , code] = chatTags({ apiUrl: '/chat', suggestions: ['<b>'] })[1];
-    expect(code).not.toContain('<b>');
-    new Function(code as string)();
+    const { content } = chatTags({ apiUrl: '/chat', suggestions: ['<b>'] }, { colors })[1];
+    expect(content).not.toContain('<b>');
+    new Function(content as string)();
     expect(widget.init).toHaveBeenCalledWith(expect.objectContaining({ apiUrl: '/chat', suggestions: ['<b>'] }));
   });
 });
 
 describe('chatTags', () => {
   const themeOf = (tags: ReturnType<typeof chatTags>) => {
-    new Function(tags[1][2] as string)();
+    new Function(tags[1].content as string)();
     return widget.init.mock.lastCall?.[0].theme;
   };
 
-  it("uses the colors of the site's buttons, unless you choose an accent", () => {
-    expect(themeOf(chatTags({ apiUrl: '/chat' })).tokens.accent).toBe('var(--vp-button-brand-bg, #3451b2)');
-    expect(themeOf(chatTags({ apiUrl: '/chat', theme: { accent: '#00aa55' } }))).toEqual({ mode: 'light', accent: '#00aa55', tokens: {} });
+  it("uses the site's colors, unless you choose an accent", () => {
+    expect(themeOf(chatTags({ apiUrl: '/chat' }, { colors })).tokens).toEqual(colors);
+    expect(themeOf(chatTags({ apiUrl: '/chat', theme: { accent: '#00aa55' } }, { colors }))).toEqual({ mode: 'light', accent: '#00aa55', tokens: {} });
   });
 
   it('can load the widget from your own site', () => {
-    expect(chatTags({ apiUrl: '/chat' }, '/chatcops/chatcops.min.js')[0]).toEqual(['script', { src: '/chatcops/chatcops.min.js', defer: '' }]);
+    expect(chatTags({ apiUrl: '/chat' }, { colors, widgetUrl: '/chatcops/chatcops.min.js' })[0]).toEqual({ attrs: { src: '/chatcops/chatcops.min.js', defer: '' } });
   });
 });

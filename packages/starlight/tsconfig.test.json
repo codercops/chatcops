@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": "." },
+  "include": ["src", "tests"],
+  // A site of its own, which Astro makes the types for.
+  "exclude": ["tests/site"]
+}

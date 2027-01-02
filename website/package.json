@@ -22,6 +22,7 @@
     "@astrojs/starlight": "^0.42.5",
     "@chatcops/core": "workspace:^",
     "@chatcops/server": "workspace:^",
+    "@chatcops/starlight": "workspace:^",
     "@chatcops/store-cloudflare": "workspace:^",
     "@chatcops/widget": "workspace:^",
     "@tailwindcss/vite": "^4.3.3",

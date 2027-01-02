@@ -15,7 +15,8 @@ const locales = existsSync(localeDir)
   : {};
 
 // The chat panel as an ES module (chatcops.panel.js), loaded by the loader,
-// plus the chunks it loads itself (the pre-chat form) in dist/chunks/.
+// plus the chunks it loads itself (the pre-chat form) in dist/chunks/, and
+// tags.js, which site generators' plugins use when they build a site.
 // Built as an app entry rather than a library so it's fully minified.
 const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
 
@@ -34,7 +35,7 @@ export default defineConfig({
     },
     cssCodeSplit: false,
     rollupOptions: {
-      input: { panel: resolve(__dirname, 'src/panel.ts'), ...locales },
+      input: { panel: resolve(__dirname, 'src/panel.ts'), tags: resolve(__dirname, 'src/tags.ts'), ...locales },
       preserveEntrySignatures: 'strict',
       output: {
         format: 'es',

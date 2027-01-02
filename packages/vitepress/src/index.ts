@@ -1,10 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildIndexFile, globToRegExp } from '@chatcops/ingest';
+import type { ChatOptions } from '@chatcops/widget/tags';
 import type { SiteConfig, TransformContext } from 'vitepress';
-import { chatTags, type ChatOptions } from './chat.js';
+import { chatHead } from './chat.js';
 
-export type { ChatOptions } from './chat.js';
+export type { ChatOptions } from '@chatcops/widget/tags';
 
 export interface ChatCopsOptions extends ChatOptions {
   /**
@@ -54,7 +55,7 @@ export default function chatcops(options: ChatCopsOptions = {}): ChatCopsPlugin 
       if (vitepress === current) return;
       current = vitepress;
 
-      if (apiUrl) vitepress.site.head = [...vitepress.site.head, ...chatTags({ ...chat, apiUrl }, widgetUrl)];
+      if (apiUrl) vitepress.site.head = [...vitepress.site.head, ...chatHead({ ...chat, apiUrl }, widgetUrl)];
       if (command === 'build') writeIndex(vitepress, siteAddress(vitepress, siteUrl), (page) => excluded.some((glob) => glob.test(page)));
     },
   };
