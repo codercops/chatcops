@@ -391,6 +391,8 @@ It finds a page when the question uses the page's own words. When no page has mo
 
 That help is one short request, about 300 tokens, and takes about a second. Greetings and questions the pages answer in their own words don't need it. It's charged to your [budgets](/server/setup/#budgets), and the search goes on without it when the model fails or takes more than four seconds. `askModel: false` turns it off, here and in `indexFileRetriever`. `chatcops search` has no model to ask, so it shows what the question's own words find.
 
+On a site in several languages, it looks for pages in the language the chat is in, the widget's `locale`. If pages in another language match a question clearly better, the question is probably in that language, and those are used instead. For a language the site doesn't have, it uses the English pages, or the language with the most pages. This needs records that say their language in `metadata.locale`. `ingest` takes it from `<html lang>`.
+
 If you can embed, use `hybridRetriever`, which doesn't have the wait. `vectorRetriever` and `hybridRetriever` refuse an index without embeddings, and you can't add them to it later: build a new index.
 
 Only `memoryVectors` and [index files](#an-index-in-one-file) can hold an index without embeddings. `keywordRetriever` also searches an index that has them, in any store with `keywordQuery`.
