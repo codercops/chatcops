@@ -178,3 +178,25 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+  # People run `npx create-chatcops` on their own computers, and many have
+  # Windows, where paths, links and npm itself work differently.
+  create-chatcops-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build create-chatcops and what it installs
+        run: pnpm --filter "create-chatcops..." build
+
+      - name: Test
+        run: pnpm --filter create-chatcops test
