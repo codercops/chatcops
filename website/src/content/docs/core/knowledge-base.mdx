@@ -267,8 +267,10 @@ The index of these docs, 348 chunks with embeddings, is 1.3 MB and loads in abou
 When knowledge sources return chunks (through `retrieve`), answers say which pages they came from. Each page the reply cites becomes a `source` part in the stream, once per page, after the text that cites it, and is saved with the reply:
 
 ```json
-{ "type": "source", "sourceId": "https://example.com/pricing", "url": "https://example.com/pricing", "title": "Pricing", "snippet": "The Team plan costs $20 per user per month…" }
+{ "type": "source", "sourceId": "https://example.com/pricing", "url": "https://example.com/pricing#team", "title": "Pricing", "snippet": "The Team plan costs $20 per user per month…" }
 ```
+
+The link opens the page at the heading the answer is under, when that heading has an `id`. This works for pages indexed as HTML (`crawl`, `sitemap`, `urls` and `.html` files). Markdown files don't say which ids their headings get, so links to those open the top of the page. An index in a database gets the links as its pages change, or all at once with `chatcops ingest --force`.
 
 How the model cites depends on the provider:
 

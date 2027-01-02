@@ -22,6 +22,14 @@ describe('buildIndexFile', () => {
     expect(best.source.url).toBe(`${site.url}/refunds`);
   });
 
+  it('links to the heading an answer is under, and keeps the page as the id', async () => {
+    const url = `${site.url}/plans`;
+    site.set('/plans', '<main><h1 id="plans">Plans</h1><p>Two plans.</p><h2 id="größe &amp; preis">Size</h2><p>Ten seats.</p></main>');
+    const { file } = await buildIndexFile({ sources: [{ type: 'urls', urls: [url] }] });
+    expect(file.chunks.map(({ source }) => source.url).sort()).toEqual([url, `${url}#gr%C3%B6%C3%9Fe%20&%20preis`]);
+    expect(new Set(file.chunks.map(({ source }) => source.id))).toEqual(new Set([url]));
+  });
+
   it('embeds with the embedder when there is one', async () => {
     const embedder: Embedder = { id: 'test:fake@2', dimensions: 2, embed: async (texts) => texts.map(() => Float32Array.from([1, 0])) };
     const { file, stats } = await buildIndexFile({ sources: sources(), embedder });

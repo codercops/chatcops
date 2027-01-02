@@ -89,7 +89,7 @@ Three assertions catch a prompt change that makes replies longer, slower or more
 
 Two assertions check what ChatCops adds to a reply:
 
-- `cites` takes a URL glob, or a list of them, and each has to match a page the reply cites (`cites: "https://acme.test/pricing*"`). Globs work the same as in `ingest.include`. `cites: true` means it cites at least one page.
+- `cites` takes a URL glob, or a list of them, and each has to match a page the reply cites (`cites: "https://acme.test/pricing*"`). Globs work the same as in `ingest.include`. A link to a heading, such as `https://acme.test/pricing#team`, also matches the page without it. `cites: true` means it cites at least one page.
 - `lead-captured: true` means the turn captured a lead. An object, such as `lead-captured: { email: jane@acme.test }`, also has to match those fields of the lead.
 
 Two assertions check tool calls made during a turn:

@@ -674,7 +674,7 @@ tests:
   it('checks cites and lead-captured against real source and lead parts', async () => {
     const config = `import { textStep, toolStep } from '@chatcops/core/testing/provider';
 import { LeadCaptureTool } from '@chatcops/core';
-const page = { id: 'https://acme.test/pricing', url: 'https://acme.test/pricing', title: 'Pricing' };
+const page = { id: 'https://acme.test/pricing', url: 'https://acme.test/pricing#team', title: 'Pricing' };
 const knowledge = { type: 'test', async retrieve() { return [{ id: 'p', text: 'Team is $19.', score: 1, source: page }]; }, async getContext() { return ''; } };
 const bot = {
   name: 'fake',
@@ -700,6 +700,7 @@ tests:
       - user: what's the price?
         expect:
           - cites: "https://acme.test/pricing"
+          - cites: "https://acme.test/pricing#team"
           - cites: true
           - not-cites: "https://acme.test/blog/**"
           - not-lead-captured: true
@@ -715,8 +716,9 @@ tests:
     const results = JSON.parse(stdout).results.flatMap((r: { runs: Array<{ turns: Array<{ results: Array<{ pass: boolean; reason: string }> }> }> }) => r.runs[0].turns[0].results);
     expect(results.map((r: { reason: string }) => r.reason)).toEqual([
       'the reply cites "https://acme.test/pricing"',
-      'the reply cites "https://acme.test/pricing"',
-      'the reply doesn\'t cite "https://acme.test/blog/**" (it cites "https://acme.test/pricing")',
+      'the reply cites "https://acme.test/pricing#team"',
+      'the reply cites "https://acme.test/pricing#team"',
+      'the reply doesn\'t cite "https://acme.test/blog/**" (it cites "https://acme.test/pricing#team")',
       'the turn captured no lead',
       'the turn captured a lead',
       'the turn captured a lead with email "jane@acme.test"',
