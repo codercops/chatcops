@@ -62,6 +62,12 @@ describe('extractHtml on docs sites', () => {
     expect(extractHtml(html, 'https://acme.test/docs')).toMatchObject({ markdown: 'Intro.\n\n## Get a key\n\nOpen the dashboard.', anchors: { 2: 'get-a-key' } });
   });
 
+  it('leaves out the language of a code block, and keeps the names of tabs apart', () => {
+    const block = (name: string) => `<div class="language-${name} vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang">${name}</span><pre><code>run</code></pre></div>`;
+    const html = `<div class="vp-code-group"><div class="tabs"><input type="radio" id="a"><label for="a">npm</label><input type="radio" id="b"><label for="b">vite.config.ts</label></div><div class="blocks">${block('sh')}${block('ts')}</div></div>`;
+    expect(markdown(html)).toBe('npm vite.config.ts\n\n```\nrun\n```\n\n```\nrun\n```');
+  });
+
   it('gives no id to a heading that has none, or that only follows another in its section', () => {
     const { anchors } = extractHtml('<main><section id="plans"><h2>Plans</h2><p>Two plans.</p><h3>Team</h3><p>$20.</p></section><h2>Other</h2></main>', 'https://acme.test/docs');
     expect(anchors).toEqual({ 0: 'plans' });

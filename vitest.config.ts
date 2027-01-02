@@ -21,6 +21,7 @@ export default defineConfig({
         'packages/cli/src/**': { lines: 85, branches: 80 },
         'packages/react/src/**': { lines: 85, branches: 80 },
         'packages/create-chatcops/src/**': { lines: 90, branches: 80 },
+        'packages/vitepress/src/**': { lines: 90, branches: 80 },
         // Store packages start strict: the conformance suite covers most paths.
         // It needs the databases CI runs, so locally (where those tests skip
         // without CHATCOPS_TEST_* set) the store floor only applies in CI.
