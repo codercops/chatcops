@@ -1,0 +1,64 @@
+{
+  "name": "@chatcops/starlight",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Add an AI chat to a Starlight site that answers from its pages",
+  "keywords": [
+    "chatcops",
+    "starlight",
+    "starlight-plugin",
+    "astro",
+    "chatbot",
+    "ask-ai",
+    "docs"
+  ],
+  "homepage": "https://chat.codercops.com",
+  "bugs": "https://github.com/codercops/chatcops/issues",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codercops/chatcops.git",
+    "directory": "packages/starlight"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "peerDependencies": {
+    "@astrojs/starlight": ">=0.34.0"
+  },
+  "dependencies": {
+    "@chatcops/core": "workspace:^",
+    "@chatcops/ingest": "workspace:^",
+    "@chatcops/widget": "workspace:^"
+  },
+  "devDependencies": {
+    "@astrojs/starlight": "^0.42.5",
+    "@types/node": "^22",
+    "astro": "^7.4.7",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.11"
+  }
+}

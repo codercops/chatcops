@@ -20,14 +20,16 @@ const INVISIBLE = [
   'canvas',
   'object',
   'embed',
-  '[hidden]',
+  // A closed tab is one click away from being seen.
+  '[hidden]:not([role="tabpanel"])',
   '[aria-hidden="true"]',
   '[style*="display:none"]',
   '[style*="display: none"]',
   '[style*="visibility:hidden"]',
   '[style*="visibility: hidden"]',
-  // The language in the corner of a code block (VitePress).
+  // Labels of code blocks: the language (VitePress), and "Terminal window" for screen readers (Starlight).
   'div[class*="language-"] > .lang',
+  'figcaption > .sr-only',
 ].join(',');
 
 /** Page chrome, dropped when Readability can't find the article. */

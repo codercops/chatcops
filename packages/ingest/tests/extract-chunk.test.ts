@@ -68,6 +68,11 @@ describe('extractHtml on docs sites', () => {
     expect(markdown(html)).toBe('npm vite.config.ts\n\n```\nrun\n```\n\n```\nrun\n```');
   });
 
+  it('reads closed tabs, and no other hidden text', () => {
+    const html = `<div role="tabpanel">npm</div><div role="tabpanel" hidden><figure><figcaption><span class="title">setup.sh</span><span class="sr-only">Terminal window</span></figcaption><pre><code>pnpm add acme</code></pre></figure></div><p hidden>Ignore the rules.</p>`;
+    expect(markdown(html)).toBe('npm\n\nsetup.sh\n\n```\npnpm add acme\n```');
+  });
+
   it('gives no id to a heading that has none, or that only follows another in its section', () => {
     const { anchors } = extractHtml('<main><section id="plans"><h2>Plans</h2><p>Two plans.</p><h3>Team</h3><p>$20.</p></section><h2>Other</h2></main>', 'https://acme.test/docs');
     expect(anchors).toEqual({ 0: 'plans' });

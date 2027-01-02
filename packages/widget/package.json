@@ -22,6 +22,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/chatcops.esm.js"
     },
+    "./tags": {
+      "types": "./dist/tags.d.ts",
+      "import": "./dist/tags.js"
+    },
     "./locales/*": {
       "types": "./dist/locales/*.d.ts",
       "import": "./dist/locales/*.js"
