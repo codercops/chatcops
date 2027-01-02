@@ -60,11 +60,30 @@ async function readDocsIndex(): Promise<string> {
   return response.text();
 }
 
+/** How long a chat is kept after its last message. */
+const KEEP_CHATS_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Nothing deletes old chats on its own, so each Worker instance does it with
+// its first request of the day, after the response.
+let purgedOn = '';
+async function deleteOldChats(): Promise<void> {
+  const db = (env as { CHATCOPS_DB?: D1Database }).CHATCOPS_DB;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!db || purgedOn === today) return;
+  purgedOn = today;
+  try {
+    await cloudflareStorage({ d1: db }).conversations.purge?.(Date.now() - KEEP_CHATS_MS);
+  } catch (error) {
+    purgedOn = '';
+    console.warn('Could not delete old chats:', error);
+  }
+}
+
 function storageOptions() {
   const db = (env as { CHATCOPS_DB?: D1Database }).CHATCOPS_DB;
   const sessionSecret = getSecret('CHATCOPS_SESSION_SECRET');
   return {
-    ...(db ? { storage: cloudflareStorage({ d1: db }), retention: { conversationsDays: 30 } } : {}),
+    ...(db ? { storage: cloudflareStorage({ d1: db }) } : {}),
     ...(sessionSecret ? { sessionSecrets: [sessionSecret] } : {}),
     // Widgets cached from before 0.6 don't send tokens, and without the
     // secret there are none to send.
@@ -72,6 +91,9 @@ function storageOptions() {
   };
 }
 
-export const POST: APIRoute = ({ request, locals }) => getChat()(request, undefined, locals.cfContext);
+export const POST: APIRoute = ({ request, locals }) => {
+  locals.cfContext.waitUntil(deleteOldChats());
+  return getChat()(request, undefined, locals.cfContext);
+};
 
 export const OPTIONS: APIRoute = ({ request, locals }) => getChat()(request, undefined, locals.cfContext);
