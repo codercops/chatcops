@@ -34,6 +34,7 @@ export interface DiscoveredPage {
     url: string;
     file?: string;
     html?: string;
+    selector?: string;
 }
 
 export interface DiscoverOptions {
@@ -132,6 +133,13 @@ export type IngestSource = {
     maxPages?: number;
     type: 'crawl';
     url: string;
+} | {
+    pages: Array<{
+        html: string;
+        selector?: string;
+        url: string;
+    }>;
+    type: 'pages';
 };
 
 export interface IngestStats {

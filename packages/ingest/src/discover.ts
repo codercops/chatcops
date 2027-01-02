@@ -40,6 +40,8 @@ export async function discover(sources: IngestSource[], options: DiscoverOptions
   for (const source of sources) {
     if (source.type === 'urls') {
       for (const url of source.urls) add({ url });
+    } else if (source.type === 'pages') {
+      for (const page of source.pages) add(page);
     } else if (source.type === 'sitemap') {
       await readSitemap(source.url, options, 0, new Set(), add, errors);
     } else if (source.type === 'crawl') {

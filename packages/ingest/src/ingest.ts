@@ -168,7 +168,7 @@ export async function ingest(config: IngestConfig): Promise<IngestStats> {
       return { kind: 'page', doc };
     }
     if (page.html !== undefined) {
-      const doc = extractHtml(page.html, page.url, selectorFor(page.url));
+      const doc = extractHtml(page.html, page.url, page.selector ?? selectorFor(page.url));
       return { kind: 'page', doc };
     }
     if (config.respectRobots !== false) {
