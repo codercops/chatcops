@@ -85,6 +85,8 @@ export interface ExtractedDoc {
   lang?: string;
   description?: string;
   markdown: string;
+  /** What a link to a heading in the page ends with (without the `#`), by the heading's line in `markdown`, from 0. */
+  anchors?: Record<number, string>;
 }
 
 export interface Chunk {
@@ -94,6 +96,8 @@ export interface Chunk {
   text: string;
   /** The headings above this chunk, such as `Pricing > Enterprise`. */
   section?: string;
+  /** The nearest heading above this chunk that a link can open. Absent at the top of the page. */
+  anchor?: string;
 }
 
 export type IngestEvent =

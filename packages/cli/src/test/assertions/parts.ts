@@ -4,7 +4,8 @@ import { quoted } from './values.js';
 
 /**
  * `cites: "https://acme.test/pricing*"` or a list of URL globs: each one
- * matches a page the reply cites. `cites: true`: it cites at least one.
+ * matches a page the reply cites, with or without the heading the link opens.
+ * `cites: true`: it cites at least one.
  */
 export const cites: AssertionCheck = (value, turn) => {
   const urls = turn.sources.map((source) => source.url);
@@ -13,7 +14,8 @@ export const cites: AssertionCheck = (value, turn) => {
   }
   const globs = [value].flat() as string[];
   if (!globs.length || globs.some((glob) => typeof glob !== 'string')) throw new Error('cites takes true, a URL glob or a list of them');
-  const missing = globs.filter((glob) => !urls.some((url) => globToRegExp(glob).test(url)));
+  const links = urls.flatMap((url) => [url, url.split('#')[0]]);
+  const missing = globs.filter((glob) => !links.some((link) => globToRegExp(glob).test(link)));
   if (!missing.length) return { pass: true, reason: `the reply cites ${quoted(globs)}` };
   const cited = urls.length ? `it cites ${quoted(urls)}` : 'it cites no pages';
   return { pass: false, reason: `the reply doesn't cite ${quoted(missing)} (${cited})` };

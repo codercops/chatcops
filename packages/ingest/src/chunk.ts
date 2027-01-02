@@ -15,6 +15,7 @@ interface Block {
 
 interface Section {
   path: string[];
+  anchor?: string;
   blocks: Block[];
 }
 
@@ -41,7 +42,7 @@ export function chunkDoc(doc: ExtractedDoc, options: ChunkOptions = {}): Chunk[]
   const overlap = Math.max(0, Math.min(options.overlapTokens ?? 60, Math.floor(target / 2)));
   const chunks: Chunk[] = [];
 
-  for (const section of sections(doc.markdown)) {
+  for (const section of sections(doc)) {
     const crumbs = [doc.title, ...section.path].filter((part): part is string => !!part);
     const breadcrumb = dedupe(crumbs).join(' > ');
     const section_ = section.path.length ? section.path.join(' > ') : undefined;
@@ -50,6 +51,7 @@ export function chunkDoc(doc: ExtractedDoc, options: ChunkOptions = {}): Chunk[]
         index: chunks.length,
         text: breadcrumb ? `${breadcrumb}\n\n${body}` : body,
         ...(section_ ? { section: section_ } : {}),
+        ...(section.anchor ? { anchor: section.anchor } : {}),
       });
     }
   }
@@ -71,10 +73,10 @@ function parseHeading(line: string): { level: number; title: string } | null {
   return { level: marks[0].length, title };
 }
 
-function sections(markdown: string): Section[] {
+function sections({ markdown, anchors }: Pick<ExtractedDoc, 'markdown' | 'anchors'>): Section[] {
   const out: Section[] = [];
   // The current heading at each level (1 to 3); a heading clears the ones below it.
-  const levels: Array<string | undefined> = [];
+  const levels: Array<{ title: string; anchor?: string } | undefined> = [];
   let current: Section = { path: [], blocks: [] };
   const lines = markdown.split('\n');
 
@@ -88,9 +90,10 @@ function sections(markdown: string): Section[] {
     if (heading) {
       flush();
       const { level } = heading;
-      levels[level] = heading.title;
+      levels[level] = { title: heading.title, anchor: anchors?.[i] };
       levels.length = level + 1;
-      current = { path: levels.filter((text): text is string => !!text), blocks: [] };
+      const path = levels.filter((entry) => !!entry);
+      current = { path: path.map((entry) => entry.title).filter(Boolean), anchor: path.map((entry) => entry.anchor).filter(Boolean).at(-1), blocks: [] };
       i++;
       continue;
     }
