@@ -53,6 +53,33 @@ describe('extractHtml on docs sites', () => {
     expect(markdown(`${heading}<p>Open the dashboard.</p>`)).toBe('## Get a key\n\nOpen the dashboard.');
   });
 
+  it.each([
+    ['its own id', '<h2 id="get-a-key">Get a key</h2>'],
+    ['the section it starts', '<section id="get-a-key"><div><h2>Get a key</h2></div></section>'],
+    ['a link target in it', '<h2><a id="get-a-key"></a>Get a key</h2>'],
+  ])('knows where a link to a heading goes: %s', (_source, heading) => {
+    const html = `<html><body><main><p>Intro.</p>${heading}<p>Open the dashboard.</p></main></body></html>`;
+    expect(extractHtml(html, 'https://acme.test/docs')).toMatchObject({ markdown: 'Intro.\n\n## Get a key\n\nOpen the dashboard.', anchors: { 2: 'get-a-key' } });
+  });
+
+  it('gives no id to a heading that has none, or that only follows another in its section', () => {
+    const { anchors } = extractHtml('<main><section id="plans"><h2>Plans</h2><p>Two plans.</p><h3>Team</h3><p>$20.</p></section><h2>Other</h2></main>', 'https://acme.test/docs');
+    expect(anchors).toEqual({ 0: 'plans' });
+  });
+
+  it('gives the title none, and still removes the link next to it', () => {
+    const html = '<main><h1 id="setup">Setup</h1><a href="#setup">Section titled Setup</a><p>Steps.</p></main>';
+    expect(extractHtml(html, 'https://acme.test/docs')).toEqual({ url: 'https://acme.test/docs', markdown: '# Setup\n\nSteps.' });
+  });
+
+  it('keeps the ids of an article', () => {
+    const text = 'The Team plan costs $20 per user per month, billed annually, and you can cancel it at any time. '.repeat(8);
+    const html = `<html><head><title>Pricing</title></head><body><article><h1 id="pricing">Pricing</h1><p>${text}</p><h2 id="wer-zahlt-für-was">Wer zahlt</h2><p>${text}</p></article></body></html>`;
+    const doc = extractHtml(html, 'https://acme.test/docs');
+    expect(Object.values(doc.anchors ?? {})).toEqual(['wer-zahlt-für-was']);
+    expect(doc.markdown).not.toMatch(/[\uE000-\uF8FF]/);
+  });
+
   it('keeps a link to another section, in a heading or after it', () => {
     expect(markdown('<h2 id="a">Setup</h2><a href="#b">Skip to usage</a>')).toContain('Skip to usage');
   });
@@ -141,6 +168,18 @@ describe('estimateTokens', () => {
 
 describe('chunkDoc', () => {
   const doc = (markdown: string, title = 'Guide') => ({ url: 'https://acme.test/guide', title, markdown });
+
+  it('links a chunk to the nearest heading with an id', () => {
+    const markdown = '# Guide\n\nIntro.\n\n## Setup\n\nSteps.\n\n### Keys\n\nKey text.\n\n## Usage\n\nUsage text.\n\n# Appendix\n\nMore.';
+    const chunks = chunkDoc({ ...doc(markdown), anchors: { 4: 'setup', 16: 'appendix' } });
+    expect(chunks.map((c) => [c.section, c.anchor])).toEqual([
+      ['Guide', undefined],
+      ['Guide > Setup', 'setup'],
+      ['Guide > Setup > Keys', 'setup'],
+      ['Guide > Usage', undefined],
+      ['Appendix', 'appendix'],
+    ]);
+  });
 
   it('splits at headings and starts each chunk with its heading path', () => {
     const chunks = chunkDoc(doc('Intro text.\n\n## Setup\n\nSetup text.\n\n### Keys\n\nKey text.\n\n## Usage\n\nUsage text.'));

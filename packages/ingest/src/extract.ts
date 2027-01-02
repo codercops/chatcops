@@ -37,15 +37,35 @@ turndown.use(gfm);
 turndown.addRule('no-images', { filter: 'img', replacement: () => '' });
 turndown.addRule('link-text', { filter: 'a', replacement: (content) => content });
 
+const HEADINGS = 'h1, h2, h3, h4, h5, h6';
+/** Marks a heading while it's converted. A private character, so no text has it. */
+const MARK = '\uf8f0';
+const MARKED = new RegExp(`(?<!\\s)\\s*${MARK}(\\d+)${MARK}`, 'g');
+
 /**
- * Markdown from an HTML fragment. turndown gets an element domino parsed,
- * not a string: given a string, its browser build (the one Workers bundles
- * pick) parses with the page's `document`, and a Worker has none. domino is
- * the parser turndown's Node build uses anyway, so the output is the same.
+ * Markdown from an HTML fragment, and its headings' ids by line. turndown gets
+ * an element domino parsed, not a string: given a string, its browser build
+ * (the one Workers bundles pick) parses with the page's `document`, and a
+ * Worker has none. domino is the parser turndown's Node build uses anyway, so
+ * the output is the same.
  */
-function toMarkdown(html: string): string {
-  const document = domino.createDocument(`<!doctype html><html><body>${html}</body></html>`);
-  return turndown.turndown(document.body as unknown as HTMLElement);
+function toMarkdown(html: string): Pick<ExtractedDoc, 'markdown' | 'anchors'> {
+  const document = domino.createDocument(`<!doctype html><html><body>${html.replaceAll(MARK, '')}</body></html>`);
+  const ids: string[] = [];
+  for (const heading of document.querySelectorAll(HEADINGS)) {
+    if (heading.id && heading.textContent?.trim()) heading.appendChild(document.createTextNode(`${MARK}${ids.push(heading.id) - 1}${MARK}`));
+  }
+  const anchors: Record<number, string> = {};
+  const lines = tidy(turndown.turndown(document.body as unknown as HTMLElement)).split('\n');
+  const markdown = lines
+    .map((line, i) =>
+      line.replace(MARKED, (_, id) => {
+        if (line.startsWith('#')) anchors[i] = ids[id];
+        return '';
+      })
+    )
+    .join('\n');
+  return { markdown, ...(ids.length ? { anchors } : {}) };
 }
 
 /**
@@ -65,7 +85,10 @@ export function extractHtml(html: string, url: string, selector?: string): Extra
 
   for (const element of [...document.querySelectorAll(INVISIBLE)]) element.remove();
   removeComments(document);
+  nameHeadings(document as unknown as Document);
   removeHeadingLinks(document as unknown as Document);
+  // The page opens at its title, so that needs no link.
+  document.querySelector('h1')?.removeAttribute('id');
   keepCodeLines(document as unknown as Document);
 
   let contentHtml: string | undefined;
@@ -91,7 +114,7 @@ export function extractHtml(html: string, url: string, selector?: string): Extra
     ...(title ? { title } : {}),
     ...(lang ? { lang } : {}),
     ...(description ? { description } : {}),
-    markdown: tidy(toMarkdown(contentHtml)),
+    ...toMarkdown(contentHtml),
   };
 }
 
@@ -173,12 +196,25 @@ function removeComments(document: { createTreeWalker?: unknown; querySelectorAll
 }
 
 /**
+ * Gives a heading without an id the one a link to it uses: on an `<a id>` in
+ * the heading, or on the section it starts.
+ */
+function nameHeadings(document: Document): void {
+  for (const heading of document.querySelectorAll(HEADINGS)) {
+    if (heading.id) continue;
+    const section = heading.closest('section[id]');
+    const id = heading.querySelector('a[id]')?.id || (section?.querySelector(HEADINGS) === heading ? section.id : '');
+    if (id) heading.id = id;
+  }
+}
+
+/**
  * Docs sites put a link to a heading in it or next to it, with text such as
  * "#" or "Section titled Pricing". That would end up in the heading. A link
  * that is the whole heading stays.
  */
 function removeHeadingLinks(document: Document): void {
-  for (const heading of [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]) {
+  for (const heading of [...document.querySelectorAll(HEADINGS)]) {
     for (const link of [...heading.querySelectorAll('a[href^="#"]')]) {
       const rest = (heading.textContent ?? '').replace(link.textContent ?? '', '');
       if (/[\p{L}\p{N}]/u.test(rest)) link.remove();

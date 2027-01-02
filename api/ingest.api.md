@@ -14,6 +14,7 @@ export interface Chunk {
     index: number;
     text: string;
     section?: string;
+    anchor?: string;
 }
 
 export declare function chunkDoc(doc: ExtractedDoc, options?: ChunkOptions): Chunk[];
@@ -59,6 +60,7 @@ export interface ExtractedDoc {
     lang?: string;
     description?: string;
     markdown: string;
+    anchors?: Record<number, string>;
 }
 
 export declare function extractHtml(html: string, url: string, selector?: string): ExtractedDoc;

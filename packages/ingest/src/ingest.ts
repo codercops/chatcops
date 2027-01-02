@@ -255,7 +255,7 @@ export async function ingest(config: IngestConfig): Promise<IngestStats> {
         text: chunk.text,
         source: {
           id: page.url,
-          url: page.url,
+          url: withAnchor(page.url, chunk.anchor),
           ...(fetched.doc.title ? { title: fetched.doc.title } : {}),
           ...(chunk.section ? { section: chunk.section } : {}),
         },
@@ -317,6 +317,14 @@ export function manifestKeys(index: string) {
     pages: `${prefix}:pages`,
     page: (url: string) => `${prefix}:page:${url}`,
   };
+}
+
+/** A link that opens the page at a heading. */
+function withAnchor(url: string, anchor: string | undefined): string {
+  if (!anchor) return url;
+  const link = new URL(url);
+  link.hash = anchor;
+  return link.href;
 }
 
 /** Stable per page and position, so re-indexing a page replaces its chunks. */
