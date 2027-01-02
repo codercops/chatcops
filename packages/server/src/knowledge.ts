@@ -14,7 +14,7 @@ export async function knowledgeContext(
   knowledge: KnowledgeSource[],
   text: string,
   history: ChatMessage[],
-  options: Pick<RetrievalQuery, 'signal' | 'ask'> = {}
+  options: Pick<RetrievalQuery, 'signal' | 'ask' | 'locale'> = {}
 ): Promise<{ context: string; sources: RetrievedChunk[] }> {
   const recent = history.slice(-HISTORY_FOR_RETRIEVAL);
   const results = await Promise.all(

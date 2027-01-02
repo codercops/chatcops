@@ -46,6 +46,11 @@ const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 const MARK = '\uf8f0';
 const MARKED = new RegExp(`(?<!\\s)\\s*${MARK}(\\d+)${MARK}`, 'g');
 
+const HEADINGS = 'h1, h2, h3, h4, h5, h6';
+/** Marks a heading while it's converted. A private character, so no text has it. */
+const MARK = '\uf8f0';
+const MARKED = new RegExp(`(?<!\\s)\\s*${MARK}(\\d+)${MARK}`, 'g');
+
 /**
  * Markdown from an HTML fragment, and its headings' ids by line. turndown gets
  * an element domino parsed, not a string: given a string, its browser build

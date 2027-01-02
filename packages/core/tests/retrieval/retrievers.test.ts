@@ -278,8 +278,8 @@ describe('keywordRetriever', () => {
     const rerank = vi.fn<Reranker['rerank']>(async (_query, chunks) => [...chunks].reverse());
     const signal = new AbortController().signal;
     const retriever = keywordRetriever({ store: await wordsOnly(), reranker: { rerank } });
-    const chunks = await retriever.retrieve({ text: 'refunds', topK: 1, signal });
-    expect(rerank).toHaveBeenCalledWith('refunds', expect.any(Array), 1, { signal });
+    const chunks = await retriever.retrieve({ text: 'Lisbon team', topK: 1, signal });
+    expect(rerank).toHaveBeenCalledWith('Lisbon team', expect.any(Array), 1, { signal });
     expect(rerank.mock.calls[0][1]).toHaveLength(2);
     expect(chunks).toHaveLength(1);
   });

@@ -1,6 +1,6 @@
 import type { ScoredRecord, VectorStore } from '../storage/types.js';
 import { retrievalQueryText } from './query.js';
-import { needsOtherWords, otherWords, siteHint, type SiteHint } from './search-words.js';
+import { hintFor, inAnswerLanguage, inLanguage, needsOtherWords, otherWords, siteHints, type SiteHint } from './search-words.js';
 import type { Embedder, RetrievalQuery, RetrievedChunk, Reranker, Retriever } from './types.js';
 
 export interface VectorRetrieverOptions {
@@ -82,15 +82,17 @@ export function hybridRetriever(options: HybridRetrieverOptions): Retriever {
 /**
  * Searches by words only, so it needs no embedding model and no key for one.
  * For a question that shares few words with the pages, the bot's model
- * suggests better ones (`askModel`). Use `hybridRetriever` when you can embed.
- * The store needs `keywordQuery`.
+ * suggests better ones (`askModel`). On a site in several languages, where
+ * records say theirs in `metadata.locale`, it finds pages in the visitor's, or
+ * in the question's. Use `hybridRetriever` when you can embed. The store needs
+ * `keywordQuery`.
  */
 export function keywordRetriever(options: KeywordRetrieverOptions): Retriever {
   return keywordRetrieverFor(options);
 }
 
 /** `keywordRetriever` for a site whose pages are known, which tells the model more than the results of one search. */
-export function keywordRetrieverFor(options: KeywordRetrieverOptions, site?: SiteHint): Retriever {
+export function keywordRetrieverFor(options: KeywordRetrieverOptions, site?: SiteHint[]): Retriever {
   const { store, askModel = true } = options;
   if (!store.keywordQuery) {
     throw new Error('keywordRetriever needs a store with keywordQuery. Use vectorRetriever for this store.');
@@ -99,13 +101,24 @@ export function keywordRetrieverFor(options: KeywordRetrieverOptions, site?: Sit
   return {
     async retrieve(query) {
       const { text, topK, candidates } = plan(query, options);
-      const search = (words: string) => keywordQuery({ text: words, topK: candidates, filter: query.filter });
-      const found = await search(text);
-      let chunks = found.map(toChunk);
-      if (askModel && query.ask && needsOtherWords(text, found)) {
-        const words = await otherWords(query.ask, text, site ?? siteHint(found));
+      const search = (words: string, limit = candidates) => keywordQuery({ text: words, topK: limit, filter: query.filter });
+      let found = await search(text);
+      const hints = site ?? siteHints(found);
+      const hint = hintFor(hints, query.locale);
+      const several = hints.filter(({ locale }) => locale).length > 1;
+      // The same page in every language takes as many places.
+      const wide = candidates * Math.max(1, hints.length);
+      if (several) found = await search(text, wide);
+
+      const answers = several ? inAnswerLanguage(found, hint.locale).slice(0, candidates) : found;
+      let chunks = answers.map(toChunk);
+      if (askModel && query.ask && needsOtherWords(text, answers)) {
+        const words = await otherWords(query.ask, text, hint);
         // Merged, not replaced: a product name in the question may be the best clue there is.
-        if (words) chunks = reciprocalRankFusion([found, await search(words)]).slice(0, candidates);
+        if (words) {
+          const lists = [found, await search(words, wide)];
+          chunks = reciprocalRankFusion(several ? lists.map((list) => inLanguage(list, hint.locale)) : lists).slice(0, candidates);
+        }
       }
       return finish(text, chunks, topK, options.reranker, query.signal);
     },

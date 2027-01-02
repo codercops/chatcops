@@ -793,6 +793,7 @@ export interface RetrievalQuery {
     topK?: number;
     filter?: MetadataFilter;
     history?: ChatMessage[];
+    locale?: string;
     signal?: AbortSignal;
     ask?: (request: ModelRequest) => Promise<string | undefined>;
 }
