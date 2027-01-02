@@ -99,6 +99,7 @@ ChatCops.init({
   placeholder: 'Type a message...',
 
   // Behavior
+  launcher: true,                       // false: no round button, open the chat with ChatCops.open()
   persistence: 'local',                 // 'local' | 'session' | 'none', default: 'local'
   historyTtlDays: 30,                   // drop saved chats older than this
   maxMessages: 50,                      // non-negative safe integer; invalid values default to 50

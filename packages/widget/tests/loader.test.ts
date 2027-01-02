@@ -55,6 +55,25 @@ describe('the script tag loader', () => {
     loader.destroy();
   });
 
+  it('draws nothing with launcher: false, and loads the chat when the page opens it', async () => {
+    vi.useFakeTimers();
+    const { load } = panel();
+    const loader = createLoader(load);
+    loader.init({ apiUrl: 'https://api.test/chat', launcher: false, welcomeBubble: { text: 'Need help?', delay: 0 } });
+    loader.update({ theme: { mode: 'dark' } });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(host()).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+
+    loader.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalledOnce();
+    expect(shadow()?.querySelector('.cc-panel.cc-visible')).not.toBeNull();
+    expect(launcherButton()).toBeNull();
+    expect(host()?.dataset.ccMode).toBe('dark');
+    loader.destroy();
+  });
+
   it('shows a launcher without loading the chat, touching storage or the network', () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');

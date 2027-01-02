@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChatCops e2e page with its own chat button</title>
+</head>
+<body>
+  <header>
+    <a href="/">Docs</a>
+    <button type="button" id="ask-ai" aria-haspopup="dialog">Ask AI</button>
+    <a href="/full.html">Blog</a>
+  </header>
+  <main>
+    <h1>Docs page</h1>
+    <p>The button in the header opens the chat.</p>
+  </main>
+  <script src="/chatcops.min.js" data-api-url="/api/chat" data-launcher="false" data-welcome-bubble="Need help?" data-welcome-bubble-delay="0"></script>
+  <script>
+    document.getElementById('ask-ai').addEventListener('click', () => ChatCops.open());
+  </script>
+</body>
+</html>

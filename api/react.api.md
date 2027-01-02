@@ -51,6 +51,7 @@ export interface WidgetConfig {
     turnstileSiteKey?: string;
     userToken?: UserToken;
     mode?: 'popup' | 'inline';
+    launcher?: boolean;
     siteId?: string;
     container?: string | HTMLElement;
     theme?: ThemeConfig;

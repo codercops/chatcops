@@ -37,6 +37,29 @@ describe('Widget', () => {
     sessionStorage.clear();
   });
 
+  it('opens from your own button with launcher: false, and gives it the focus back', () => {
+    document.body.innerHTML = '<button id="ask">Ask AI</button><button id="other">Other</button>';
+    const [ask, other] = [...document.querySelectorAll('button')];
+    const widget = new Widget({ apiUrl: 'https://api.test/chat', launcher: false, welcomeBubble: { delay: 0 } });
+    widget.init();
+    const { shadow } = getInternals(widget);
+    expect(shadow.querySelector('.cc-fab, .cc-bubble')).toBeNull();
+
+    ask.focus();
+    widget.open();
+    // Already open: the button is still where the visitor came from.
+    widget.open();
+    shadow.querySelector<HTMLElement>('.cc-header-close')?.click();
+    expect(document.activeElement).toBe(ask);
+
+    // The visitor moved on to something else on the page, so the focus stays there.
+    widget.open();
+    other.focus();
+    widget.close();
+    expect(document.activeElement).toBe(other);
+    widget.destroy();
+  });
+
   it('shows the AI disclosure first by default, with its text and link from the config', () => {
     const note = () => getInternals(widget).shadow.querySelector('.cc-messages')?.firstElementChild;
     let widget = new Widget({ apiUrl: 'https://api.test/chat' });

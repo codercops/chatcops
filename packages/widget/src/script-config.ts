@@ -37,6 +37,7 @@ export function configFromScript(script: HTMLScriptElement): WidgetConfig | unde
     turnstileSiteKey: script.dataset.turnstileSiteKey,
     userToken: script.dataset.userToken,
     mode,
+    launcher: script.dataset.launcher === 'false' ? false : undefined,
     container: container || undefined,
     theme: {
       mode: (['light', 'dark', 'auto'] as const).find((value) => value === script.dataset.themeMode),
