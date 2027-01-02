@@ -67,7 +67,7 @@ That's a working chat. Next, let it [answer from your own pages](https://chat.co
 - Can be tested before launch. `chatcops test` asks your bot the questions in a YAML file and checks the answers, the sources and the tools it used, on your machine or in CI. See [Test before launch](https://chat.codercops.com/getting-started/test-before-launch/).
 - Has limits on by default: session tokens, a request limit, and budgets for replies and tokens. Allowed origins, a daily total and Cloudflare Turnstile are one option each. See [Security](https://chat.codercops.com/server/security/).
 - Captures leads with a built-in tool, a pre-chat form and signed webhooks.
-- Speaks 14 languages, including right to left ones, and replies in the visitor's language.
+- Speaks 15 languages, including right to left ones, and replies in the visitor's language.
 - Tells visitors they're talking to an AI, works with a keyboard and a screen reader, and can wait for cookie consent.
 
 ## Packages

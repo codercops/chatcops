@@ -243,7 +243,7 @@ export type WidgetUpdate = Pick<WidgetConfig, 'branding' | 'welcomeMessage' | 'd
 
 ## `@chatcops/widget/locales/*`
 
-The same for each of: `ar`, `de`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pt`, `ur`, `zh`.
+The same for each of: `ar`, `bn`, `de`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `ko`, `nl`, `pt`, `ur`, `zh`.
 
 ```ts
 declare const _default: Partial<WidgetLocaleStrings>;
