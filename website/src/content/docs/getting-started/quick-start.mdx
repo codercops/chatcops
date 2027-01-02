@@ -41,8 +41,11 @@ Nothing is asked when there's no terminal. The key comes from the environment, a
 
 ```bash
 OPENAI_API_KEY=... npx create-chatcops https://your-site.example --dir docs-bot --max-pages 200
-cd docs-bot && npm start
+cd docs-bot
+npm start
 ```
+
+In PowerShell, set the key on a line of its own first: `$env:OPENAI_API_KEY="..."`.
 
 `npx create-chatcops --help` lists the options.
 
